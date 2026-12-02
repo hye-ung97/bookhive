@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="doan:canvas" content="monthly-notice">
+<meta name="doan:width" content="1960">
+<title>활동 안내 공지 시안</title>
+<link rel="stylesheet" href="../../src/app/globals.css">
+<style>
+/* 앱 글꼴: layout.tsx의 next/font(Pretendard) 대신 같은 파일을 직접 */
+@font-face { font-family: "Pretendard Variable"; src: url("../../src/app/fonts/PretendardVariable.woff2") format("woff2-variations"); font-weight: 45 920; font-display: swap; }
+:root { --font-pretendard: "Pretendard Variable"; }
+
+/* Tailwind preflight 중 화면에 보이는 것만 (globals.css 첫 줄 @import "tailwindcss"는 캔버스에서 풀리지 않는다) */
+*, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
+button, input, select, textarea { font: inherit; color: inherit; background: transparent; }
+ol, ul { list-style: none; }
+h1, h2, h3, h4 { font-size: inherit; font-weight: inherit; }
+a { color: inherit; text-decoration: inherit; }
+table { border-collapse: collapse; }
+svg { display: block; vertical-align: middle; }
+
+/* ───────── 보드 ───────── */
+body { background: var(--fill2); }
+.board { width: 1960px; padding: 96px 80px; display: flex; flex-direction: column; gap: 112px; }
+.frames { display: flex; flex-wrap: wrap; gap: 56px; align-items: flex-start; }
+.fw { display: flex; flex-direction: column; gap: 12px; }
+.cap { font: 700 14px/20px var(--font-sans); color: var(--ink); }
+.cap span { font-weight: 400; color: var(--ink2); }
+.frame { position: relative; overflow: hidden; background: var(--bg); box-shadow: var(--shadow); }
+.cap .nc, .nc { display: inline-flex; align-items: center; height: 20px; margin-left: 6px; padding: 0 6px; border: 1px dashed var(--red); color: var(--red); font: 700 11px/1 var(--font-sans); vertical-align: 1px; }
+
+/* 개요 */
+.brief { width: 1800px; padding: 56px 64px 60px; background: var(--bg); border: 2px solid var(--ink); }
+.brief h1 { font: 800 44px/52px var(--font-sans); letter-spacing: -0.03em; }
+.lead { margin-top: 14px; max-width: 100ch; font: 500 17px/28px var(--font-sans); color: var(--ink2); }
+.lead b { color: var(--ink); }
+.brief-cols { margin-top: 40px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 48px; }
+.brief-cols h3 { padding-bottom: 8px; border-bottom: 2px solid var(--ink); font: 800 15px/22px var(--font-sans); }
+.brief-cols li { padding: 10px 0; border-bottom: 1px solid var(--rule); font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.brief-cols li b { color: var(--ink); }
+.brief-cols li.ask { color: var(--ink); }
+.brief-cols li.ask::before { content: "확인 필요 "; color: var(--red); font-weight: 800; }
+.brief code, .spec code, .grp-top code { padding: 1px 4px; background: var(--fill); font: 500 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+.brief q, .grp-top q, .spec q { quotes: "“" "”"; color: var(--ink); font-weight: 600; }
+
+/* 묶음 머리 */
+.grp { display: flex; flex-direction: column; gap: 32px; }
+.grp-top { display: grid; grid-template-columns: 88px 620px 1fr; gap: 32px; align-items: end; padding-bottom: 18px; border-bottom: 2px solid var(--ink); }
+.grp-top .no { font: 800 56px/56px var(--font-sans); letter-spacing: -0.04em; color: var(--past); }
+.grp-top h2 { font: 800 32px/40px var(--font-sans); letter-spacing: -0.02em; }
+.grp-top .route { margin-top: 6px; font: 500 14px/20px var(--font-sans); color: var(--ink2); }
+.grp-top .notes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.grp-top .notes b { color: var(--ink); }
+.grp-top .notes div > b:first-child { display: block; margin-bottom: 4px; }
+
+/* 설정 화면 본문 칸: 1280 화면에서 왼쪽 목차 232 · 여백 48×2 · 회차 목록 220+40을 뺀 폭 */
+.set { width: 844px; padding: 32px; }
+.set .set-main { width: 780px; }
+.mob { width: 390px; padding: 24px 16px 32px; }
+.mob .t-title { font-size: 32px; line-height: 40px; }
+
+/* 새 자리 표시 (캔버스 전용) */
+.chg { position: relative; outline: 2px dashed var(--red); outline-offset: 6px; }
+.frame .pin { position: absolute; right: -6px; top: -18px; z-index: 1; padding: 2px 6px; background: var(--red); color: var(--on); font: 700 11px/14px var(--font-sans); white-space: nowrap; }
+.dim { opacity: 0.45; }
+
+/* ───────── 새 칸: 활동 안내 공지 (코드에 없음) ───────── */
+.mn-body { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.mn-body > div { gap: 16px; }
+.mn-dates { display: grid; gap: 6px; }
+.mn-date { display: grid; grid-template-columns: minmax(0, 1fr) 32px; gap: 6px; align-items: center; }
+.mn-date .input { height: 40px; font-size: 14px; }
+.mn-date .btn { width: 32px; padding: 0; }
+.mn-add { justify-self: start; display: inline-flex; align-items: center; gap: 4px; }
+.mn-add .ic { width: 14px; height: 14px; }
+.mn-fixed { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mn-fixed .fixed-val { display: grid; gap: 2px; padding: 10px 12px; font-size: 15px; line-height: 20px; }
+.mn-fixed .fixed-val small { font-size: 11px; line-height: 15px; }
+.mn-ph { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mn-tabs { display: inline-flex; border: 1px solid var(--ink); }
+.mn-tabs span { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; font: 700 12px/1 var(--font-sans); }
+.mn-tabs span + span { border-left: 1px solid var(--ink); }
+.mn-tabs .on { background: var(--ink); color: var(--on); }
+.mn-tabs .ic { width: 13px; height: 13px; }
+.mn-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 16px; border-top: 1px solid var(--ink); }
+.mn-foot .hint { flex: 1 1 260px; }
+.mn-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border: 1.5px solid var(--ink); font: 700 12px/1 var(--font-sans); }
+.mn-text { min-height: 474px; font-size: 14px; line-height: 24px; white-space: pre-wrap; }
+.mn-sent { display: grid; gap: 4px; padding: 10px 12px; background: var(--fill); font: 500 13px/20px var(--font-sans); }
+.mn-sent b { font-weight: 700; }
+.remind-head .mark { font-size: 12px; color: var(--ink); }
+.mn-tag.chg { margin-left: 8px; }
+.remind-head .mn-tag { color: var(--ink); font: 700 12px/1 var(--font-sans); }
+@container set-main (max-width: 639px) {
+  .mn-body { grid-template-columns: minmax(0, 1fr); }
+}
+@container set-main (max-width: 519px) {
+  .mn-foot { flex-direction: column; align-items: stretch; }
+  .mn-foot .hint { flex: none; }
+  .mn-foot .btn-primary { height: 52px; font-size: 16px; }
+}
+
+/* Slack 미리보기에 없는 것: `날짜` 칸(인라인 코드) · 비어 있는 자리 */
+.frame .slack code { padding: 0 3px; border: 1px solid var(--rule); background: var(--bg); color: var(--red); font: 500 12px/18px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.slack .mn-blank { color: var(--red); font-weight: 700; text-decoration: underline dashed var(--red); text-underline-offset: 3px; }
+.slack .mn-added { background: var(--red-soft); }
+
+/* 확인창 (보드에선 <dialog> 대신 그린 것) */
+.dlg-frame { width: 640px; padding: 48px 60px; background: var(--overlay); }
+.dlg-s { padding: 24px; border: 2px solid var(--ink); background: var(--bg); color: var(--ink); box-shadow: var(--shadow); }
+
+/* 상태 표 */
+.spec { width: 1800px; padding: 36px 40px 40px; }
+.spec h3 { padding-bottom: 10px; border-bottom: 2px solid var(--ink); font: 800 20px/28px var(--font-sans); }
+.spec > .tbl > thead th { font-size: 12px; }
+.spec > .tbl > tbody > tr > td { vertical-align: top; padding-top: 16px; padding-bottom: 16px; font-size: 13px; line-height: 20px; }
+.spec > .tbl > tbody > tr > td:first-child { width: 240px; font-weight: 800; }
+.spec > .tbl > tbody > tr > td:nth-child(2) { width: 520px; }
+.spec > .tbl > tbody > tr > td:nth-child(3) { width: 520px; }
+.spec .ex { display: block; margin-top: 4px; font-size: 12px; line-height: 18px; color: var(--ink2); font-weight: 500; }
+.spec .n { color: var(--ink2); }
+.spec .n b { color: var(--ink); }
+.spec .slack { font-size: 12px; line-height: 18px; }
+.spec .note { padding: 8px 12px; font-size: 13px; line-height: 19px; }
+.spec .note .ic { width: 14px; height: 14px; margin-top: 2px; }
+.spec .btn { height: 32px; font-size: 13px; padding: 0 12px; }
+.spec .mn-fixed .fixed-val { padding: 8px 10px; font-size: 14px; }
+.stack6 { display: grid; gap: 6px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- source: src/components/icon.tsx -->
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-alertc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></symbol>
+    <symbol id="i-checkc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-hash" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M10 3 8 21M16 3l-2 18"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  </defs>
+</svg>
+
+<div class="board">
+
+  <!-- ═══════════ 개요 ═══════════ -->
+  <section class="brief" data-doan-frame="brief" data-doan-title="개요 · 활동 안내 공지">
+    <h1>활동 안내 공지 — 촬영일만 고르고 Slack으로 보내기</h1>
+    <p class="lead">매달 손으로 치던 <b>“27년 1월 회차 활동 안내 @channel”</b>을 설정 화면에서 보내요. 회차 이름 · 책 요청 마감 · 지난 회차 일지 기한은 <b>이미 사이트에 있는 날짜로 자동으로</b> 채우고, 사람이 고르는 건 <b>사진 촬영일</b>뿐이에요. 미리보기로 확인하고, 필요하면 <b>문구를 직접 고친 뒤</b> 보내요. 위치는 <b>설정 › 회차 설정 바로 아래</b> 새 칸이에요.</p>
+    <div class="brief-cols">
+      <div>
+        <h3>쓰는 순서</h3>
+        <ul>
+          <li><b>① 새 회차 만들기</b> · 1월 회차를 만들면 설정이 그 회차로 열려요 (지금처럼)</li>
+          <li><b>② 사진 촬영일 고르기</b> · 기본 2칸. <q>+ 날짜 추가</q>로 3칸까지, ×로 1칸까지</li>
+          <li><b>③ 미리보기 확인</b> · 필요하면 <q>문구 수정</q> 탭에서 그대로 고쳐요</li>
+          <li><b>④ Slack에 보내기</b> · 확인창에서 날짜를 한 번 더 보고 보내요. 동아리 채널에 <code>@channel</code>로 올라가요</li>
+        </ul>
+      </div>
+      <div>
+        <h3>자동으로 들어가는 것</h3>
+        <ul>
+          <li><b>제목 · 인사</b> · <q>27년 1월 회차 활동 안내</q> · <q>2027년 1월회차 활동 관련 안내드립니다.</q></li>
+          <li><b>📚 요청 마감</b> · 이 회차의 <b>구매 요청 마감일</b> (회차 설정 칸 값)</li>
+          <li><b>📝 일지 제출 기한</b> · 바로 전 달 회차(12월)의 <b>일지 마감일</b>. 없거나 지났으면 이 칸은 빠져요</li>
+          <li><b>촬영 횟수</b> · 날짜 수에 맞춰 <q>한·두·세 차례</q>, 1개면 <q>두 날짜 중 하루만</q> 줄이 바뀌어요</li>
+        </ul>
+      </div>
+      <div>
+        <h3>지금과 달라지는 것 · 코드에 없는 것</h3>
+        <ul>
+          <li class="ask"><b>보내는 사람이 “시끌북적 봇”</b>이 돼요. 봇이 올린 메시지는 Slack에서 <b>직접 고칠 수 없어요</b>. 그래서 확인창에 날짜를 다시 보여 줘요.</li>
+          <li class="ask"><b>봇의 @channel</b> · 워크스페이스가 @channel을 관리자만 쓰게 막아 두었으면 멘션 없이 올라가요. 첫 발송 때 확인해요.</li>
+          <li><b>새로 그린 것</b> · 이 칸 전체, 문구 · 날짜 표기 <q>12월 8일(화)</q>, 미리보기의 <code>`날짜`</code> 칸 표시, 미리보기/문구 수정 탭, 알림 기록 종류 <q>활동 안내 공지</q>. 모두 <span class="nc">새</span> 표시.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 01 보내기 전 ═══════════ -->
+  <section class="grp" data-doan-id="g-compose">
+    <div class="grp-top">
+      <span class="no">01</span>
+      <div><h2>촬영일 고르고 미리보기</h2><p class="route">설정 · 2027년 1월 회차 (요청 받는 중) · 오늘 12/2(수)</p></div>
+      <div class="notes">
+        <div><b>왼쪽은 고르는 값, 오른쪽은 나갈 메시지</b>아래 Slack 알림 칸(마감 알림)과 같은 2단이에요. 촬영일을 바꾸면 오른쪽 미리보기가 바로 바뀌어요.</div>
+        <div><b>마감일은 회차 설정 칸에서</b>회색 칸 두 개는 고칠 수 없고 출처만 보여 줘요. 바꾸려면 위 <q>구매 요청 마감일</q>을 바꾸고 저장하면 문구에도 들어가요.</div>
+      </div>
+    </div>
+    <div class="frames">
+      <div class="fw">
+        <p class="cap">데스크톱 <span>· 설정 본문 칸 780</span><span class="nc">새 칸</span></p>
+        <div class="frame set" data-doan-frame="compose" data-doan-title="보내기 전 · 데스크톱" data-doan-implements="src/app/(app)/admin/settings/page.tsx">
+          <div class="set-main">
+            <section class="block">
+              <div class="block-head"><h2 class="t-heading">2027년 1월 회차 설정</h2></div>
+              <ol class="phase">
+                <li class="now"><b>1 · 요청 받는 중</b>멤버가 책을 요청하고, 장바구니에 담기기 전까지 수정·삭제할 수 있어요.</li>
+                <li><b>2 · 읽는 중</b>새 요청과 수정은 막혀 있고, 멤버가 일지를 써요.</li>
+                <li><b>3 · 마감</b>모든 기록이 읽기 전용이에요.</li>
+              </ol>
+              <div class="set-kv">
+                <div class="field chg" data-doan-id="src-request-deadline"><span class="pin">📚 요청 마감에 들어가요</span><span class="label">구매 요청 마감일</span><input class="input" type="date" value="2026-12-15"></div>
+                <div class="field"><span class="label">일지 마감일</span><input class="input" type="date" value="2027-01-22"></div>
+                <div class="field"><span class="label">1인 한도</span><div class="fixed-val tnum">30,000원 · 고정</div></div>
+                <div class="field"><span class="label">참가자</span><div class="fixed-val tnum">24명 · 회비 720,000원</div></div>
+              </div>
+            </section>
+
+            <section class="block chg" data-doan-id="notice-section">
+              <span class="pin">새 칸</span>
+              <div class="block-head"><h2 class="t-heading">활동 안내 공지</h2><span>회차마다 한 번 · 동아리 채널 @channel</span></div>
+              <div class="remind">
+                <div class="remind-head"><b>2027년 1월 회차 활동 안내</b><span>아직 안 보냈어요</span></div>
+                <div class="remind-body mn-body">
+                  <div>
+                    <div class="field">
+                      <span class="label">사진 촬영일 <small>촬영 인비 보낼 날짜</small></span>
+                      <div class="mn-dates">
+                        <div class="mn-date"><input class="input" type="date" value="2026-12-08"><button class="btn btn-sm btn-ghost" type="button" aria-label="날짜 빼기"><svg class="ic"><use href="#i-x"/></svg></button></div>
+                        <div class="mn-date"><input class="input" type="date" value="2026-12-15"><button class="btn btn-sm btn-ghost" type="button" aria-label="날짜 빼기"><svg class="ic"><use href="#i-x"/></svg></button></div>
+                      </div>
+                      <button class="link mn-add" type="button"><svg class="ic"><use href="#i-plus"/></svg>날짜 추가</button>
+                    </div>
+                    <div class="field">
+                      <span class="label">자동으로 들어가요</span>
+                      <div class="mn-fixed">
+                        <div class="fixed-val tnum">12/15(화)<small>📚 책 요청 마감 · 이 회차 구매 요청 마감일</small></div>
+                        <div class="fixed-val tnum">12/23(수)<small>📝 일지 제출 기한 · 12월 회차 일지 마감일</small></div>
+                      </div>
+                      <p class="hint">마감일은 위 회차 설정에서 바꿔요. 저장하면 문구에도 바로 들어가요.</p>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="mn-ph">
+                      <p class="hint">보낼 메시지</p>
+                      <span class="mn-tabs" role="group" aria-label="보기"><span class="on">미리보기</span><span><svg class="ic"><use href="#i-pen"/></svg>문구 수정</span></span>
+                    </div>
+                    <div class="slack" data-doan-id="preview-default">
+                      <p class="slack-meta"><b>시끌북적 봇</b><span>지금</span></p>
+                      <p class="slack-title">📢 27년 1월 회차 활동 안내 <span class="mention">@channel</span></p>
+<p class="slack-text">안녕하세요! 2027년 1월회차 활동 관련 안내드립니다.
+
+📸 <b>1월 요청 사진 촬영</b>
+• 일정: <code>12월 8일(화)</code>, <code>12월 15일(화)</code> 두 차례 진행
+• 촬영 인비 보내드리면 두 날짜 중 <i>하루만</i> 참석/불참 표시 부탁드립니다.
+
+📚 <b>1월 회차 책 요청</b>
+• 요청 마감: <i>12월 15일(화)까지</i>
+
+📝 <b>12월 회차 활동 일지</b>
+• 제출 기한: <i>12월 23일(수)까지</i>
+
+감사합니다 🙏</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="mn-foot">
+                  <p class="hint">동아리 채널 모두에게 알림이 가요. 봇이 보낸 메시지는 Slack에서 고칠 수 없으니 미리보기를 꼭 확인해 주세요.</p>
+                  <button class="btn btn-primary" type="button"><svg class="ic"><use href="#i-hash"/></svg>Slack에 보내기</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="block dim">
+              <div class="block-head"><h2 class="t-heading">Slack 알림</h2><span>평일 오전 9시대 · 동아리 채널</span></div>
+              <p class="hint">구매 요청 마감 알림 · 일지 마감 알림 — 지금 그대로</p>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <div class="fw">
+        <p class="cap">모바일 <span>· 390 · 한 단으로</span><span class="nc">새 칸</span></p>
+        <div class="frame mob" data-doan-frame="mobile" data-doan-title="보내기 전 · 모바일" data-doan-implements="src/app/(app)/admin/settings/page.tsx">
+          <div class="set-main">
+            <div class="page-head"><h1 class="t-title">설정</h1></div>
+            <section class="block">
+              <div class="block-head"><h2 class="t-heading">활동 안내 공지</h2><span>회차마다 한 번 · @channel</span></div>
+              <div class="remind">
+                <div class="remind-head"><b>2027년 1월 회차 활동 안내</b><span>아직 안 보냈어요</span></div>
+                <div class="remind-body mn-body">
+                  <div>
+                    <div class="field">
+                      <span class="label">사진 촬영일 <small>촬영 인비 보낼 날짜</small></span>
+                      <div class="mn-dates">
+                        <div class="mn-date"><input class="input" type="date" value="2026-12-08"><button class="btn btn-sm btn-ghost" type="button" aria-label="날짜 빼기"><svg class="ic"><use href="#i-x"/></svg></button></div>
+                        <div class="mn-date"><input class="input" type="date" value="2026-12-15"><button class="btn btn-sm btn-ghost" type="button" aria-label="날짜 빼기"><svg class="ic"><use href="#i-x"/></svg></button></div>
+                      </div>
+                      <button class="link mn-add" type="button"><svg class="ic"><use href="#i-plus"/></svg>날짜 추가</button>
+                    </div>
+                    <div class="field">
+                      <span class="label">자동으로 들어가요</span>
+                      <div class="mn-fixed">
+                        <div class="fixed-val tnum">12/15(화)<small>📚 책 요청 마감</small></div>
+                        <div class="fixed-val tnum">12/23(수)<small>📝 12월 회차 일지</small></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="mn-ph">
+                      <p class="hint">보낼 메시지</p>
+                      <span class="mn-tabs" role="group" aria-label="보기"><span class="on">미리보기</span><span><svg class="ic"><use href="#i-pen"/></svg>문구 수정</span></span>
+                    </div>
+                    <div class="slack">
+                      <p class="slack-meta"><b>시끌북적 봇</b><span>지금</span></p>
+                      <p class="slack-title">📢 27년 1월 회차 활동 안내 <span class="mention">@channel</span></p>
+<p class="slack-text">안녕하세요! 2027년 1월회차 활동 관련 안내드립니다.
+
+📸 <b>1월 요청 사진 촬영</b>
+• 일정: <code>12월 8일(화)</code>, <code>12월 15일(화)</code> 두 차례 진행
+• 촬영 인비 보내드리면 두 날짜 중 <i>하루만</i> 참석/불참 표시 부탁드립니다.
+
+📚 <b>1월 회차 책 요청</b>
+• 요청 마감: <i>12월 15일(화)까지</i>
+
+📝 <b>12월 회차 활동 일지</b>
+• 제출 기한: <i>12월 23일(수)까지</i>
+
+감사합니다 🙏</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="mn-foot">
+                  <p class="hint">동아리 채널 모두에게 알림이 가요. 봇이 보낸 메시지는 Slack에서 고칠 수 없어요.</p>
+                  <button class="btn btn-primary" type="button"><svg class="ic"><use href="#i-hash"/></svg>Slack에 보내기</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 02 문구 고치기 ═══════════ -->
+  <section class="grp" data-doan-id="g-edit">
+    <div class="grp-top">
+      <span class="no">02</span>
+      <div><h2>문구 고치기</h2><p class="route">같은 칸 · <q>문구 수정</q> 탭 → 고친 뒤 <q>미리보기</q> 탭으로 확인 (예: 촬영 장소 한 줄 추가)</p></div>
+      <div class="notes">
+        <div><b>Slack에 쓰던 그대로</b><code>*굵게*</code> <code>_기울임_</code> <code>`날짜 칸`</code> <code>@channel</code>을 그대로 써요. 주문완료·배송완료 공지의 <q>문구 수정</q>과 같은 방식이에요.</div>
+        <div><b>고치면 날짜 칸은 잠겨요</b>직접 고친 문구에 날짜를 다시 덮어쓰면 고친 내용이 날아가서요. 날짜를 바꾸려면 문구에서 고치거나 <q>처음 문구로</q>를 눌러 다시 만들어요.</div>
+      </div>
+    </div>
+    <div class="frames">
+      <div class="fw">
+        <p class="cap">문구 수정 탭 <span>· 고치는 중</span><span class="nc">새 칸</span></p>
+        <div class="frame set" data-doan-frame="editing" data-doan-title="문구 수정 중" data-doan-implements="src/app/(app)/admin/settings/page.tsx">
+          <div class="set-main">
+            <section class="block">
+              <div class="block-head"><h2 class="t-heading">활동 안내 공지</h2><span>회차마다 한 번 · 동아리 채널 @channel</span></div>
+              <div class="remind">
+                <div class="remind-head"><b>2027년 1월 회차 활동 안내</b><span>아직 안 보냈어요</span></div>
+                <div class="remind-body mn-body">
+                  <div>
+                    <div class="field">
+                      <span class="label">사진 촬영일 <small>촬영 인비 보낼 날짜</small></span>
+                      <div class="mn-dates">
+                        <div class="mn-date"><input class="input" type="date" value="2026-12-08" disabled><button class="btn btn-sm btn-ghost" type="button" disabled><svg class="ic"><use href="#i-x"/></svg></button></div>
+                        <div class="mn-date"><input class="input" type="date" value="2026-12-15" disabled><button class="btn btn-sm btn-ghost" type="button" disabled><svg class="ic"><use href="#i-x"/></svg></button></div>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <span class="label">자동으로 들어가요</span>
+                      <div class="mn-fixed">
+                        <div class="fixed-val tnum">12/15(화)<small>📚 책 요청 마감 · 이 회차 구매 요청 마감일</small></div>
+                        <div class="fixed-val tnum">12/23(수)<small>📝 일지 제출 기한 · 12월 회차 일지 마감일</small></div>
+                      </div>
+                    </div>
+                    <p class="note chg" data-doan-id="locked-note"><span class="pin">새 문구</span><svg class="ic"><use href="#i-info"/></svg><span>문구를 직접 고쳐서 날짜 칸은 잠겼어요. 날짜를 바꾸려면 문구에서 고치거나 <button class="link" type="button">처음 문구로</button> 다시 만들어요.</span></p>
+                  </div>
+                  <div>
+                    <div class="mn-ph">
+                      <p class="hint">보낼 메시지 · Slack 서식 그대로</p>
+                      <span class="mn-tabs" role="group" aria-label="보기"><span>미리보기</span><span class="on"><svg class="ic"><use href="#i-pen"/></svg>문구 수정</span></span>
+                    </div>
+<textarea class="textarea mn-text" aria-label="보낼 메시지" data-doan-id="notice-textarea">📢 *27년 1월 회차 활동 안내* @channel
+
+안녕하세요! 2027년 1월회차 활동 관련 안내드립니다.
+
+📸 *1월 요청 사진 촬영*
+• 일정: `12월 8일(화)`, `12월 15일(화)` 두 차례 진행
+• 장소: 6층 라운지
+• 촬영 인비 보내드리면 두 날짜 중 _하루만_ 참석/불참 표시 부탁드립니다.
+
+📚 *1월 회차 책 요청*
+• 요청 마감: _12월 15일(화)까지_
+
+📝 *12월 회차 활동 일지*
+• 제출 기한: _12월 23일(수)까지_
+
+감사합니다 🙏</textarea>
+                    <p class="hint"><code>*굵게*</code> <code>_기울임_</code> <code>`날짜`</code> · <b>@channel</b>은 보낼 때 채널 멘션으로 바뀌어요.</p>
+                  </div>
+                </div>
+                <div class="mn-foot">
+                  <p class="hint">동아리 채널 모두에게 알림이 가요. 봇이 보낸 메시지는 Slack에서 고칠 수 없으니 미리보기를 꼭 확인해 주세요.</p>
+                  <button class="btn btn-primary" type="button"><svg class="ic"><use href="#i-hash"/></svg>Slack에 보내기</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <div class="fw">
+        <p class="cap">고친 뒤 미리보기 <span>· 머리에 “직접 고침”</span><span class="nc">새 칸</span></p>
+        <div class="frame set" data-doan-frame="edited" data-doan-title="고친 뒤 미리보기" data-doan-implements="src/app/(app)/admin/settings/page.tsx">
+          <div class="set-main">
+            <section class="block">
+              <div class="block-head"><h2 class="t-heading">활동 안내 공지</h2><span>회차마다 한 번 · 동아리 채널 @channel</span></div>
+              <div class="remind">
+                <div class="remind-head"><b class="row-gap">2027년 1월 회차 활동 안내 <span class="mn-tag chg" data-doan-id="edited-tag"><span class="pin">새</span>직접 고침</span></b><span><button class="link" type="button">처음 문구로</button></span></div>
+                <div class="remind-body mn-body">
+                  <div>
+                    <div class="field">
+                      <span class="label">사진 촬영일 <small>촬영 인비 보낼 날짜</small></span>
+                      <div class="mn-dates">
+                        <div class="mn-date"><input class="input" type="date" value="2026-12-08" disabled><button class="btn btn-sm btn-ghost" type="button" disabled><svg class="ic"><use href="#i-x"/></svg></button></div>
+                        <div class="mn-date"><input class="input" type="date" value="2026-12-15" disabled><button class="btn btn-sm btn-ghost" type="button" disabled><svg class="ic"><use href="#i-x"/></svg></button></div>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <span class="label">자동으로 들어가요</span>
+                      <div class="mn-fixed">
+                        <div class="fixed-val tnum">12/15(화)<small>📚 책 요청 마감 · 이 회차 구매 요청 마감일</small></div>
+                        <div class="fixed-val tnum">12/23(수)<small>📝 일지 제출 기한 · 12월 회차 일지 마감일</small></div>
+                      </div>
+                    </div>
+                    <p class="note"><svg class="ic"><use href="#i-info"/></svg><span>문구를 직접 고쳐서 날짜 칸은 잠겼어요. 날짜를 바꾸려면 문구에서 고치거나 <button class="link" type="button">처음 문구로</button> 다시 만들어요.</span></p>
+                  </div>
+                  <div>
+                    <div class="mn-ph">
+                      <p class="hint">보낼 메시지</p>
+                      <span class="mn-tabs" role="group" aria-label="보기"><span class="on">미리보기</span><span><svg class="ic"><use href="#i-pen"/></svg>문구 수정</span></span>
+                    </div>
+                    <div class="slack">
+                      <p class="slack-meta"><b>시끌북적 봇</b><span>지금</span></p>
+                      <p class="slack-title">📢 27년 1월 회차 활동 안내 <span class="mention">@channel</span></p>
+<p class="slack-text">안녕하세요! 2027년 1월회차 활동 관련 안내드립니다.
+
+📸 <b>1월 요청 사진 촬영</b>
+• 일정: <code>12월 8일(화)</code>, <code>12월 15일(화)</code> 두 차례 진행
+<span class="mn-added">• 장소: 6층 라운지</span>
+• 촬영 인비 보내드리면 두 날짜 중 <i>하루만</i> 참석/불참 표시 부탁드립니다.
+
+📚 <b>1월 회차 책 요청</b>
+• 요청 마감: <i>12월 15일(화)까지</i>
+
+📝 <b>12월 회차 활동 일지</b>
+• 제출 기한: <i>12월 23일(수)까지</i>
+
+감사합니다 🙏</p>
+                    </div>
+                    <p class="hint">분홍 줄은 보드에서만 보이는 표시예요 (고친 자리).</p>
+                  </div>
+                </div>
+                <div class="mn-foot">
+                  <p class="hint">동아리 채널 모두에게 알림이 가요. 봇이 보낸 메시지는 Slack에서 고칠 수 없으니 미리보기를 꼭 확인해 주세요.</p>
+                  <button class="btn btn-primary" type="button"><svg class="ic"><use href="#i-hash"/></svg>Slack에 보내기</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 03 보내기 ═══════════ -->
+  <section class="grp" data-doan-id="g-send">
+    <div class="grp-top">
+      <span class="no">03</span>
+      <div><h2>보내기 · 보낸 뒤</h2><p class="route">Slack에 보내기 → 확인창 → 같은 칸이 “보냄”으로</p></div>
+      <div class="notes">
+        <div><b>확인창엔 날짜만 다시</b>메시지 전체는 방금 봤으니, 틀리면 곤란한 날짜 네 개만 한 번 더 보여 줘요. 문구를 고쳤으면 <q>직접 고친 문구로 보내요</q> 한 줄이 붙어요.</div>
+        <div><b>보낸 뒤엔 보낸 그대로</b>보낸 문구를 알림 기록에 남겨서(<code>notification_logs.message</code>) 이 칸에 그대로 보여 줘요. 아래 알림 기록 표에도 <q>활동 안내 공지 · 수동</q> 한 줄이 생겨요.</div>
+      </div>
+    </div>
+    <div class="frames">
+      <div class="fw">
+        <p class="cap">확인창 <span>· 보내기 전 마지막</span><span class="nc">새 문구</span></p>
+        <div class="frame dlg-frame" data-doan-frame="confirm" data-doan-title="보내기 확인창" data-doan-implements="src/app/(app)/admin/settings/forms.tsx">
+          <div class="dlg-s">
+            <div class="dlg-body">
+              <h2>2027년 1월 회차 활동 안내를 보낼까요?</h2>
+              <p class="muted">동아리 채널에 <b>@channel</b>로 올려서 채널에 있는 모두에게 알림이 가요. 시끌북적 봇 이름으로 올라가서, 보낸 뒤엔 Slack에서 고칠 수 없어요.</p>
+              <ul class="dlg-list">
+                <li>📸 사진 촬영 · <b>12/8(화), 12/15(화)</b></li>
+                <li>📚 책 요청 마감 · <b>12/15(화)</b></li>
+                <li>📝 12월 회차 일지 기한 · <b>12/23(수)</b></li>
+              </ul>
+              <div class="dlg-acts">
+                <button class="btn btn-ghost" type="button">취소</button>
+                <button class="btn btn-primary" type="button">보내기</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="fw">
+        <p class="cap">보낸 뒤 <span>· 보낸 문구 그대로 · 다시 보내기</span><span class="nc">새 칸</span></p>
+        <div class="frame set" data-doan-frame="sent" data-doan-title="보낸 뒤" data-doan-implements="src/app/(app)/admin/settings/page.tsx">
+          <div class="set-main">
+            <section class="block">
+              <div class="block-head"><h2 class="t-heading">활동 안내 공지</h2><span>회차마다 한 번 · 동아리 채널 @channel</span></div>
+              <p class="msg msg-ok" role="status"><svg class="ic"><use href="#i-checkc"/></svg>Slack에 보냈어요 · 동아리 채널 @channel</p>
+              <div class="remind">
+                <div class="remind-head"><b class="row-gap">2027년 1월 회차 활동 안내 <span class="mark ok">보냄</span></b><span>12/2(수) 오전 9:11 · 동아리 채널</span></div>
+                <div class="remind-body mn-body">
+                  <div>
+                    <div class="field">
+                      <span class="label">보낸 곳</span>
+                      <div class="mn-sent tnum">
+                        <span>12/2(수) 오전 9:11</span>
+                        <span>동아리 채널 · <b>@channel</b></span>
+                      </div>
+                    </div>
+                    <p class="hint">보낸 뒤 마감일을 바꿔도 이미 보낸 공지는 그대로예요. 다시 알려야 하면 <b>다시 보내기</b>로 고쳐서 한 번 더 올려요.</p>
+                  </div>
+                  <div>
+                    <p class="hint">보낸 메시지</p>
+                    <div class="slack">
+                      <p class="slack-meta"><b>시끌북적 봇</b><span>12/2(수) 오전 9:11</span></p>
+                      <p class="slack-title">📢 27년 1월 회차 활동 안내 <span class="mention">@channel</span></p>
+<p class="slack-text">안녕하세요! 2027년 1월회차 활동 관련 안내드립니다.
+
+📸 <b>1월 요청 사진 촬영</b>
+• 일정: <code>12월 8일(화)</code>, <code>12월 15일(화)</code> 두 차례 진행
+• 촬영 인비 보내드리면 두 날짜 중 <i>하루만</i> 참석/불참 표시 부탁드립니다.
+
+📚 <b>1월 회차 책 요청</b>
+• 요청 마감: <i>12월 15일(화)까지</i>
+
+📝 <b>12월 회차 활동 일지</b>
+• 제출 기한: <i>12월 23일(수)까지</i>
+
+감사합니다 🙏</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="mn-foot">
+                  <p class="hint">다시 보내면 보낸 문구로 다시 쓰기 시작해요. 모두 알림을 한 번 더 받아요.</p>
+                  <button class="btn btn-sm" type="button"><svg class="ic"><use href="#i-history"/></svg>다시 보내기</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 04 상태 ═══════════ -->
+  <section class="grp" data-doan-id="g-states">
+    <div class="grp-top">
+      <span class="no">04</span>
+      <div><h2>이럴 땐 이렇게</h2><p class="route">활동 안내 공지 칸 · 날짜 수 · 빠진 마감일 · 권한 · 회차 단계</p></div>
+      <div class="notes">
+        <div><b>보내기를 막는 건 두 가지</b>촬영일이 하나도 없을 때, 이 회차 구매 요청 마감일이 없을 때. 나머지는 문구가 알아서 바뀌어요.</div>
+        <div><b>칸이 보이는 회차</b>요청 받는 중인 회차. 읽는 중 · 마감 회차는 보냈으면 보낸 기록만, 안 보냈으면 칸이 없어요.</div>
+      </div>
+    </div>
+    <div class="frames">
+      <div class="fw">
+        <p class="cap">상태 11가지 <span>· 활동 안내 공지 칸</span><span class="nc">모두 새 문구</span></p>
+        <div class="frame spec" data-doan-frame="states" data-doan-title="활동 안내 공지 · 상태 11가지" data-doan-implements="src/app/(app)/admin/settings/page.tsx">
+          <h3>활동 안내 공지 칸</h3>
+          <table class="tbl">
+            <thead><tr><th>상황</th><th>화면</th><th>나가는 메시지 (바뀌는 줄만)</th><th>메모</th></tr></thead>
+            <tbody>
+              <tr>
+                <td>촬영일 없음<span class="ex">처음 열었을 때 · 날짜 2칸 비어 있음</span></td>
+                <td><div class="stack6"><p class="msg msg-err"><svg class="ic"><use href="#i-alertc"/></svg>사진 촬영일을 하나 이상 골라 주세요.</p><div class="row-gap"><button class="btn btn-primary" type="button" disabled><svg class="ic"><use href="#i-hash"/></svg>Slack에 보내기</button></div></div></td>
+                <td><div class="slack"><p class="slack-text">• 일정: <span class="mn-blank">촬영일을 골라 주세요</span></p></div></td>
+                <td class="n">미리보기 빈자리는 빨간 점선. <b>보내기 막음</b>.</td>
+              </tr>
+              <tr>
+                <td>촬영일 1개</td>
+                <td><p class="n">날짜 1칸 · × 버튼 숨김</p></td>
+                <td><div class="slack"><p class="slack-text">• 일정: <code>12월 8일(화)</code> 한 차례 진행
+• 촬영 인비 보내드리면 참석/불참 표시 부탁드립니다.</p></div></td>
+                <td class="n"><q>두 날짜 중 하루만</q>이 빠져요.</td>
+              </tr>
+              <tr>
+                <td>촬영일 3개</td>
+                <td><p class="n">날짜 3칸 · <q>날짜 추가</q> 숨김</p></td>
+                <td><div class="slack"><p class="slack-text">• 일정: <code>12월 1일(화)</code>, <code>12월 8일(화)</code>, <code>12월 15일(화)</code> 세 차례 진행
+• 촬영 인비 보내드리면 세 날짜 중 <i>하루만</i> 참석/불참 표시 부탁드립니다.</p></div></td>
+                <td class="n">날짜는 고른 순서와 상관없이 빠른 날부터.</td>
+              </tr>
+              <tr>
+                <td>구매 요청 마감일 없음</td>
+                <td><div class="stack6"><div class="mn-fixed"><div class="fixed-val">정하지 않음<small>📚 책 요청 마감</small></div></div><p class="msg msg-err"><svg class="ic"><use href="#i-alertc"/></svg>위 회차 설정에서 구매 요청 마감일을 먼저 정해 주세요.</p></div></td>
+                <td><div class="slack"><p class="slack-text">• 요청 마감: <span class="mn-blank">마감일 없음</span></p></div></td>
+                <td class="n"><b>보내기 막음</b>. 공지의 핵심 날짜라서요.</td>
+              </tr>
+              <tr>
+                <td>지난 회차 일지 기한 없음<span class="ex">전 달 회차가 없음 · 일지 마감일 없음 · 이미 지남</span></td>
+                <td><div class="mn-fixed"><div class="fixed-val">빠져요<small>📝 지난 회차 일지</small></div></div></td>
+                <td><div class="slack"><p class="slack-text n">📝 칸 세 줄이 통째로 빠지고 바로 <q>감사합니다 🙏</q></p></div></td>
+                <td class="n">보내기는 그대로 돼요.</td>
+              </tr>
+              <tr>
+                <td>고친 뒤 마감일을 바꿈</td>
+                <td><div class="row-gap"><span class="mn-tag">직접 고침</span><button class="link" type="button">처음 문구로</button></div></td>
+                <td><p class="n">고친 문구 그대로 (새 마감일 안 들어감)</p></td>
+                <td class="n"><q>처음 문구로</q>를 누르면 새 마감일로 다시 만들어요. 고친 내용은 사라진다고 한 번 묻고.</td>
+              </tr>
+              <tr>
+                <td>Slack 봇 미설정</td>
+                <td><p class="note note-warn"><svg class="ic"><use href="#i-alert"/></svg><span><b>Slack 봇이 아직 설정되지 않아</b> 실제로 보내지 않고 기록만 남겨요.</span></p></td>
+                <td><p class="n">미리보기는 그대로</p></td>
+                <td class="n">마감 알림 칸과 같은 안내. 확인창 버튼은 <q>기록만 남기기</q>, 기록 표 결과는 <q>기록만</q>.</td>
+              </tr>
+              <tr>
+                <td>보내지 못함</td>
+                <td><p class="msg msg-err"><svg class="ic"><use href="#i-alertc"/></svg>보내지 못했어요 (not_in_channel). 다시 시도해 주세요.</p></td>
+                <td><p class="n">쓰던 문구 그대로 남아요</p></td>
+                <td class="n">칸은 “아직 안 보냈어요” 그대로. 기록 표에 <q>실패</q> 한 줄.</td>
+              </tr>
+              <tr>
+                <td>이미 보낸 뒤 다시 보내기</td>
+                <td><div class="stack6"><b>2027년 1월 회차 활동 안내를 다시 보낼까요?</b><p class="n">12/2(수)에 이미 보냈어요. 다시 보내면 모두 알림을 한 번 더 받아요.</p></div></td>
+                <td><p class="n">보낸 문구로 다시 쓰기 시작 (직접 고침 상태)</p></td>
+                <td class="n">칸 머리는 마지막으로 보낸 시각. 다시 쓰는 중엔 <b>Slack에 보내기</b> 옆 <q>취소</q>로 보낸 기록 화면에 돌아가요.</td>
+              </tr>
+              <tr>
+                <td>보기 전용 운영진</td>
+                <td><div class="row-gap"><button class="btn btn-primary" type="button" disabled><svg class="ic"><use href="#i-hash"/></svg>Slack에 보내기</button></div></td>
+                <td><p class="n">미리보기는 보여요</p></td>
+                <td class="n">날짜 칸 · 탭 · 보내기 모두 잠금 (다른 설정 칸과 같은 <code>ViewOnlyFieldset</code>).</td>
+              </tr>
+              <tr>
+                <td>읽는 중 · 마감 회차</td>
+                <td><p class="n">보냈으면 <b>보낸 기록만</b>(다시 보내기 없음) · 안 보냈으면 칸 없음</p></td>
+                <td><p class="n">—</p></td>
+                <td class="n">12월 회차를 골라 보면 지난달에 보낸 공지가 그대로 보여요.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>
