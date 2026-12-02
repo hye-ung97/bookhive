@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toUserMessage } from "@/lib/errors";
-import { dday, kstToday, md, mdKo, roundLabel } from "@/lib/format";
+import { dday, kstTime, kstToday, md, mdKo, roundLabel } from "@/lib/format";
 
 describe("KST 날짜", () => {
   it("UTC 15시 이후는 한국 날짜로 다음 날", () => {
@@ -20,6 +20,13 @@ describe("KST 날짜", () => {
     expect(md("2027-01-01")).toBe("1/1(금)");
     expect(mdKo("2026-12-08")).toBe("12월 8일(화)");
     expect(mdKo("2027-01-01")).toBe("1월 1일(금)");
+  });
+
+  it("보낸 시각: 한국 시간 오전/오후 (런타임 ICU와 상관없이)", () => {
+    expect(kstTime("2026-12-02T00:44:17Z")).toBe("12/2(수) 오전 9:44");
+    expect(kstTime("2026-12-02T03:05:00Z")).toBe("12/2(수) 오후 12:05");
+    expect(kstTime("2026-12-02T15:30:00Z")).toBe("12/3(목) 오전 12:30");
+    expect(kstTime("2026-12-31T14:59:00Z")).toBe("12/31(목) 오후 11:59");
   });
 
   it("회차 이름은 읽는 달 기준, 다른 해면 연도 표시", () => {

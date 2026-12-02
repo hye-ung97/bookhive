@@ -5,7 +5,7 @@ import { Icon } from "@/components/icon";
 import { requireAdminView } from "@/lib/auth";
 import { activeMemberCount, cycleBudgets, cycleWarnings, findByKey, listCycles, openCycles, readingCycle } from "@/lib/data";
 import { SlackPreview } from "@/components/slack-preview";
-import { kstToday, md, roundKey, roundLabel, won } from "@/lib/format";
+import { kstTime, kstToday, md, roundKey, roundLabel, won } from "@/lib/format";
 import { prevJournalFor } from "@/lib/notice-text";
 import { activeReminderKind, buildReminderMessage, reminderFor, type DueReminder, type ReminderKind } from "@/lib/reminders";
 import { slackConfig } from "@/lib/slack";
@@ -416,7 +416,3 @@ const NOTICE_KIND: Record<string, string> = {
   delivery_done: "배송완료 공지",
   monthly_notice: "활동 안내 공지",
 };
-
-/** 보낸 시각을 한국 시간 "12/2(수) 오전 9:11"로 */
-const kstTime = (iso: string) =>
-  `${md(kstToday(new Date(iso)))} ${new Date(iso).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit" })}`;

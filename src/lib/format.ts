@@ -30,6 +30,17 @@ export function mdKo(iso: string): string {
   return `${m}월 ${d}일(${WEEKDAYS[new Date(utcDay(iso)).getUTCDay()]})`;
 }
 
+/**
+ * 시각(ISO) → 한국 시간 '12/2(수) 오전 9:11'.
+ * toLocaleTimeString("ko-KR")은 런타임 ICU에 따라 "AM 9:11"로 나와서 직접 만든다 (한국은 서머타임이 없어 +9시간 고정)
+ */
+export function kstTime(iso: string): string {
+  const k = new Date(new Date(iso).getTime() + 9 * 3_600_000);
+  const h = k.getUTCHours();
+  const day = k.toISOString().slice(0, 10);
+  return `${md(day)} ${h < 12 ? "오전" : "오후"} ${h % 12 || 12}:${String(k.getUTCMinutes()).padStart(2, "0")}`;
+}
+
 export const won = (n: number) => n.toLocaleString("ko-KR");
 
 /** 회차 월('2026-12-01') → URL 키 '2026-12' */
