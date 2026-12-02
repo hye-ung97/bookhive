@@ -6,12 +6,13 @@ import { requireAdminView } from "@/lib/auth";
 import { activeMemberCount, cycleBudgets, cycleWarnings, findByKey, listCycles, openCycles, readingCycle } from "@/lib/data";
 import { SlackPreview } from "@/components/slack-preview";
 import { kstToday, md, roundKey, roundLabel, won } from "@/lib/format";
+import { prevJournalFor } from "@/lib/notice-text";
 import { activeReminderKind, buildReminderMessage, reminderFor, type DueReminder, type ReminderKind } from "@/lib/reminders";
 import { slackConfig } from "@/lib/slack";
 import { createClient } from "@/lib/supabase/server";
 import type { Cycle, CycleStatus } from "@/lib/types";
 import { toggleReminderSkip } from "./actions";
-import { CreateCycleForm, DeadlinesForm, SendReminderNow, StatusControl } from "./forms";
+import { CreateCycleForm, DeadlinesForm, MonthlyNotice, SendReminderNow, StatusControl, type SentNotice } from "./forms";
 
 export const metadata: Metadata = { title: "설정" };
 
@@ -63,7 +64,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   }
 
   const supabase = await createClient();
-  const [warn, participants, requestReminder, journalReminder, { data: logRows }, { data: treasurers }, { data: failedDms }] = await Promise.all([
+  const [warn, participants, requestReminder, journalReminder, { data: logRows }, { data: treasurers }, { data: failedDms }, { data: lastNotice }] = await Promise.all([
     cycleWarnings(cycle.id),
     cycleBudgets(cycle.id),
     reminderFor(cycle, "request_reminder"),
@@ -74,7 +75,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     supabase.from("members").select("name").eq("status", "active").eq("role", "admin").ilike("role_title", "%총무%"),
     supabase.from("notification_logs").select("error").eq("cycle_id", cycle.id).in("kind", TREASURER_KINDS).eq("status", "failed")
       .order("created_at", { ascending: false }),
+    // 활동 안내 공지: 마지막으로 보낸(또는 Slack 미설정이라 기록만 남긴) 문구
+    supabase.from("notification_logs").select("message, status, sent_at, created_at").eq("cycle_id", cycle.id).eq("kind", "monthly_notice")
+      .in("status", ["sent", "skipped"]).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
+  const sentNotice: SentNotice | null = lastNotice?.message
+    ? { message: lastNotice.message, at: kstTime(lastNotice.sent_at ?? lastNotice.created_at), status: lastNotice.status === "sent" ? "sent" : "skipped" }
+    : null;
+  const prevJournal = prevJournalFor(cycles, cycle.month, today);
   const logs = (logRows ?? []) as { id: number; kind: string; trigger: string; status: string; dedupe_key: string; created_at: string }[];
   const label = roundLabel(cycle.month, today);
   const fee = participants.reduce((a, p) => a + p.budget, 0);
@@ -180,6 +188,30 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               </div>
             </DeadlinesForm>
           </section>
+
+          {/* 회차를 열 때 한 번 보내는 공지. 요청 받는 중이 아니면 보낸 기록만 (안 보냈으면 칸 없음) */}
+          {(cycle.status === "requesting" || sentNotice) && (
+            <section className="block" aria-labelledby="mn-h">
+              <div className="block-head">
+                <h2 className="t-heading" id="mn-h">활동 안내 공지</h2>
+                <span>회차마다 한 번 · 동아리 채널 @channel</span>
+              </div>
+              {cycle.status === "requesting" && slackConfig().dryRun && (
+                <p className="note note-warn"><Icon name="alert" /><span><b>Slack 봇이 아직 설정되지 않아</b> 실제로 보내지 않고 기록만 남겨요.</span></p>
+              )}
+              <MonthlyNotice
+                key={cycle.id}
+                cycleId={cycle.id}
+                label={label}
+                month={cycle.month}
+                requestDeadline={cycle.request_deadline}
+                prevJournal={prevJournal && { ...prevJournal, label: roundLabel(prevJournal.month, today) }}
+                sent={sentNotice}
+                canSend={cycle.status === "requesting"}
+                dryRun={slackConfig().dryRun}
+              />
+            </section>
+          )}
 
           <section className="block" aria-labelledby="nt-h">
             <div className="block-head">
@@ -382,4 +414,9 @@ const NOTICE_KIND: Record<string, string> = {
   journal_reminder: "일지 마감 알림",
   order_done: "주문완료 공지",
   delivery_done: "배송완료 공지",
+  monthly_notice: "활동 안내 공지",
 };
+
+/** 보낸 시각을 한국 시간 "12/2(수) 오전 9:11"로 */
+const kstTime = (iso: string) =>
+  `${md(kstToday(new Date(iso)))} ${new Date(iso).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit" })}`;

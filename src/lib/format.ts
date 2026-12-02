@@ -24,6 +24,12 @@ export function md(iso: string): string {
   return `${m}/${d}(${WEEKDAYS[new Date(utcDay(iso)).getUTCDay()]})`;
 }
 
+/** '2026-12-08' → '12월 8일(화)' (활동 안내 공지처럼 사람이 쓰던 문장 속 날짜) */
+export function mdKo(iso: string): string {
+  const [, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return `${m}월 ${d}일(${WEEKDAYS[new Date(utcDay(iso)).getUTCDay()]})`;
+}
+
 export const won = (n: number) => n.toLocaleString("ko-KR");
 
 /** 회차 월('2026-12-01') → URL 키 '2026-12' */

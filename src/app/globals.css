@@ -594,9 +594,38 @@ dialog.dlg::backdrop { background: var(--overlay); }
 .remind-body.is-one { grid-template-columns: minmax(0, 1fr); }
 .remind-body > div { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; min-width: 0; }
 .remind-body > div + div { border-left: 1px solid var(--rule); }
+.remind-head .mark { font: 700 12px/1 var(--font-sans); }
+.remind-head .mark.ok { color: var(--ink); }
+/* 활동 안내 공지: 왼쪽 고르는 값(촬영일 · 자동으로 들어가는 마감일) | 오른쪽 나갈 메시지(미리보기 · 문구 수정) */
+.remind-body.mn-body { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.mn-body > div { gap: 16px; }
+.mn-dates { display: grid; gap: 6px; }
+.mn-date { display: grid; grid-template-columns: minmax(0, 1fr) 32px; gap: 6px; align-items: center; }
+.mn-date .input { height: 40px; font-size: 14px; }
+.mn-date .btn { width: 32px; padding: 0; }
+.mn-add { justify-self: start; display: inline-flex; align-items: center; gap: 4px; }
+.mn-add .ic { width: 14px; height: 14px; }
+.mn-fixed { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mn-fixed .fixed-val { display: grid; gap: 2px; padding: 10px 12px; font-size: 15px; line-height: 20px; }
+.mn-fixed .fixed-val small { font-size: 11px; line-height: 15px; }
+.mn-ph { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mn-tabs { display: inline-flex; border: 1px solid var(--ink); }
+.mn-tabs button { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: 0; background: var(--bg); color: var(--ink); font: 700 12px/1 var(--font-sans); cursor: pointer; }
+.mn-tabs button + button { border-left: 1px solid var(--ink); }
+.mn-tabs button[aria-pressed="true"] { background: var(--ink); color: var(--on); }
+.mn-tabs button:disabled { cursor: not-allowed; }
+.mn-tabs .ic { width: 13px; height: 13px; }
+.mn-text { min-height: 474px; font-size: 14px; line-height: 24px; }
+.mn-codes code { padding: 0 3px; background: var(--fill); font: 500 11px/16px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+.mn-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border: 1.5px solid var(--ink); font: 700 12px/1 var(--font-sans); }
+.remind-head .mn-tag { color: var(--ink); font: 700 12px/1 var(--font-sans); }
+.mn-sent { display: grid; gap: 4px; padding: 10px 12px; background: var(--fill); font: 500 13px/20px var(--font-sans); }
+.mn-sent b { font-weight: 700; }
+.mn-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 16px; border-top: 1px solid var(--ink); }
+.mn-foot-msg { display: grid; gap: 4px; flex: 1 1 260px; min-width: 0; }
 @container set-main (max-width: 639px) {
   .set-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .remind-body { grid-template-columns: minmax(0, 1fr); }
+  .remind-body, .remind-body.mn-body { grid-template-columns: minmax(0, 1fr); }
   .remind-body > div + div { border-left: 0; border-top: 1px solid var(--rule); }
 }
 @container set-main (max-width: 519px) {
@@ -608,6 +637,10 @@ dialog.dlg::backdrop { background: var(--overlay); }
   .set-steps { margin-left: 0; }
   .set-warn { flex: none; }
   .set-steps .btn-primary, .set-save .btn { height: 52px; font-size: 16px; }
+  .mn-foot { flex-direction: column; align-items: stretch; }
+  .mn-foot-msg { flex: none; }
+  .mn-foot > .row-gap > .btn { flex: 1; }
+  .mn-foot .btn-primary { height: 52px; font-size: 16px; }
 }
 @container set-main (max-width: 399px) {
   .set-kv > .field:nth-child(-n + 2) { grid-column: 1 / -1; }
@@ -760,6 +793,9 @@ dialog.dlg::backdrop { background: var(--overlay); }
 .mention { color: var(--red); font-weight: 700; }
 /* Slack 미연결이라 멘션 없이 굵은 이름으로만 나가는 사람 (미리보기에서 빨간 점선) */
 .slk-plain { font-weight: 700; text-decoration: underline dashed var(--red); text-underline-offset: 3px; }
+/* `코드` (활동 안내 공지의 날짜 칸) · 아직 비어 있는 자리 (보내기 막힘) */
+.slack code { padding: 0 3px; border: 1px solid var(--rule); background: var(--bg); color: var(--red); font: 500 12px/18px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.slk-blank { color: var(--red); font-weight: 700; text-decoration: underline dashed var(--red); text-underline-offset: 3px; }
 /* 설정 알림 대상 칩 안의 미연결·확인 전 표시 */
 .chip .mark { font-size: 12px; }
 .chip .mark::before { width: 6px; height: 6px; }

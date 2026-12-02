@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { getSlackUser, lookupUserByEmail, postFiles, postMessage, slackConfig } from "./slack";
 
-export type NoticeKind = "order_done" | "delivery_done" | "request_reminder" | "journal_reminder" | "new_request" | "new_journal";
+export type NoticeKind = "order_done" | "delivery_done" | "request_reminder" | "journal_reminder" | "new_request" | "new_journal" | "monthly_notice";
 export type NoticeResult = { status: "sent" | "skipped" | "failed" | "already"; error?: string };
 /** 채널 메시지에 이어 다는 스레드 답글: 본문(멘션 포함)과 사이트로 가는 버튼 */
 export type NoticeThread = { text: string; fallback: string; button?: { text: string; url: string } };
@@ -36,11 +36,11 @@ async function resolveSlackId(db: ReturnType<typeof createAdminClient>, m: Slack
   return m.slack_user_id;
 }
 
-/** "@이름"을 Slack 멘션(<@U…>)으로. Slack 계정을 못 찾은 멤버는 이름만 굵게 남긴다 */
+/** "@이름"을 Slack 멘션(<@U…>)으로, "@channel"을 채널 멘션(<!channel>)으로. Slack 계정을 못 찾은 멤버는 이름만 굵게 남긴다 */
 async function toSlackText(text: string): Promise<string> {
   const db = createAdminClient();
   const { data: members } = await db.from("members").select("id, name, email, slack_user_id, slack_checked").eq("status", "active");
-  let out = text;
+  let out = text.replaceAll("@channel", "<!channel>");
   // 긴 이름부터 바꿔야 "@김하늘"이 "@김하"로 잘리지 않는다
   for (const m of [...(members ?? [])].sort((a, b) => b.name.length - a.name.length)) {
     if (!out.includes(`@${m.name}`)) continue;

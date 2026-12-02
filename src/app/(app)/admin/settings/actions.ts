@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { toUserMessage } from "@/lib/errors";
+import { hasBlank } from "@/lib/notice-text";
+import { sendNotice } from "@/lib/notify";
 import { reminderFor, sendReminder, setReminderSkip } from "@/lib/reminders";
 import { createClient } from "@/lib/supabase/server";
 import type { CycleStatus } from "@/lib/types";
@@ -52,6 +54,30 @@ export async function sendReminderNow(_prev: ActionState, formData: FormData): P
   if (result.status === "sent") return { ok: true, message: `Slack에 보냈어요 · ${reminder.targets.length}명 멘션` };
   if (result.status === "skipped") return { ok: true, message: "Slack 미설정이라 보내지 않고 기록만 남겼어요" };
   return { ok: false, message: `보내지 못했어요 (${result.error ?? result.status})` };
+}
+
+/**
+ * 활동 안내 공지: 운영진이 확인한 문구 그대로 동아리 채널에 보낸다 ("@channel"은 채널 멘션으로).
+ * 다시 보낼 수 있어서 보낼 때마다 기록 키가 다르다. 요청 받는 중인 회차에서만
+ */
+export async function sendMonthlyNotice(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin();
+  // 폼으로 넘어온 줄바꿈(\r\n)을 Slack·기록용 \n으로
+  const message = String(formData.get("message") ?? "").replace(/\r\n?/g, "\n").trim();
+  if (!message) return { ok: false, message: "보낼 문구가 비어 있어요." };
+  if (hasBlank(message)) return { ok: false, message: "빨간 점선 자리를 채워 주세요." };
+  const supabase = await createClient();
+  const { data: cycle } = await supabase.from("cycles").select("id, status").eq("id", text(formData, "cycleId")).maybeSingle();
+  if (!cycle) return { ok: false, message: "회차를 찾지 못했어요." };
+  if (cycle.status !== "requesting") return { ok: false, message: "요청 받는 중인 회차에서만 보낼 수 있어요." };
+  const result = await sendNotice({
+    kind: "monthly_notice", dedupeKey: `monthly_notice:${cycle.id}:${Date.now()}`, cycleId: cycle.id, trigger: "manual", text: message,
+  });
+  revalidatePath("/admin/settings");
+  if (result.status === "sent") return { ok: true, message: "Slack에 보냈어요 · 동아리 채널 @channel" };
+  if (result.status === "skipped") return { ok: true, message: "Slack 미설정이라 보내지 않고 기록만 남겼어요" };
+  // already: 같은 키의 기록을 못 남김 (동시에 두 번 눌렀거나 기록 종류가 DB에 아직 없음)
+  return { ok: false, message: `보내지 못했어요 (${result.error ?? "기록을 남기지 못했어요"}). 다시 시도해 주세요.` };
 }
 
 /** 이번 회차 알림에서 빼기·다시 넣기 (시트 비고의 "양도·skip" 대신) */
