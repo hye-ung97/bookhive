@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="doan:canvas" content="whats-new">
+<meta name="doan:width" content="1960">
+<title>새 기능 안내 시안</title>
+<link rel="stylesheet" href="../../src/app/globals.css">
+<style>
+/* 앱 글꼴: layout.tsx의 next/font(Pretendard) 대신 같은 파일을 직접 */
+@font-face { font-family: "Pretendard Variable"; src: url("../../src/app/fonts/PretendardVariable.woff2") format("woff2-variations"); font-weight: 45 920; font-display: swap; }
+:root { --font-pretendard: "Pretendard Variable"; }
+
+/* Tailwind preflight 중 화면에 보이는 것만 (globals.css 첫 줄 @import "tailwindcss"는 캔버스에서 풀리지 않는다) */
+*, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
+button, input, select { font: inherit; color: inherit; background: transparent; }
+ol, ul { list-style: none; }
+h1, h2, h3, h4 { font-size: inherit; font-weight: inherit; }
+a { color: inherit; text-decoration: inherit; }
+table { border-collapse: collapse; }
+svg { display: block; vertical-align: middle; }
+
+/* globals.css의 화면 높이 단위(vh)는 보드 전체 높이로 풀리므로 픽셀로 덮는다 */
+.shell { min-height: 0; }
+.side-inner { position: static; height: auto; min-height: 100%; }
+
+/* ───────── 보드 ───────── */
+body { background: var(--fill2); }
+.board { width: 1960px; padding: 96px 80px; display: flex; flex-direction: column; gap: 112px; }
+/* 프레임 위쪽은 Doan이 프레임 제목을 그리는 자리라 비워 둔다. 설명 캡션은 프레임 아래에 둔다 */
+.frames { display: flex; flex-wrap: wrap; gap: 120px 64px; align-items: flex-start; }
+.fw { display: flex; flex-direction: column; gap: 16px; }
+.fw > .cap { order: 2; }
+.cap { max-width: 1280px; font: 700 14px/20px var(--font-sans); color: var(--ink); }
+.cap span { font-weight: 400; color: var(--ink2); }
+.nc { display: inline-flex; align-items: center; height: 20px; margin-left: 6px; padding: 0 6px; border: 1px dashed var(--red); color: var(--red); font: 700 11px/1 var(--font-sans); vertical-align: 1px; }
+.frame { position: relative; overflow: hidden; background: var(--bg); box-shadow: var(--shadow); }
+.desk { width: 1280px; }
+.desk .shell { min-height: 820px; }
+.desk.short .shell { min-height: 0; height: 400px; }
+.mob { width: 390px; }
+.mob .shell { min-height: 844px; }
+.fold-ph { display: grid; place-items: center; padding: 14px 16px; border: 1px dashed var(--rule); font: 500 13px/20px var(--font-sans); color: var(--ink2); }
+/* 기존 화면에 새로 생기는 것 (코드에 없음): 분홍 형광펜 */
+.is-new { background-color: var(--red-soft); box-shadow: 0 0 0 2px var(--red-soft); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+/* 개요 */
+.brief { width: 1800px; padding: 56px 64px 60px; background: var(--bg); border: 2px solid var(--ink); }
+.brief h1 { font: 800 44px/52px var(--font-sans); letter-spacing: -0.03em; }
+.lead { margin-top: 14px; max-width: 96ch; font: 500 17px/28px var(--font-sans); color: var(--ink2); }
+.lead b { color: var(--ink); }
+.flow { margin-top: 32px; }
+.phase.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.phase > li.now code { background: transparent; color: var(--on); }
+.brief-cols { margin-top: 40px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 48px; }
+.brief-cols h3 { padding-bottom: 8px; border-bottom: 2px solid var(--ink); font: 800 15px/22px var(--font-sans); }
+.brief-cols li { padding: 10px 0; border-bottom: 1px solid var(--rule); font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.brief-cols li b { color: var(--ink); }
+.brief-cols .ask li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 6px; }
+.brief-cols .ask li > i { font: 800 13px/22px var(--font-sans); font-style: normal; color: var(--red); }
+.brief code, .spec code { padding: 1px 4px; background: var(--fill); font: 500 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+.legend-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 28px; font: 500 13px/20px var(--font-sans); color: var(--ink2); }
+.legend-new > span { display: inline-flex; align-items: center; gap: 8px; }
+.legend-new i { display: inline-block; width: 28px; height: 16px; background: var(--red-soft); }
+
+/* 묶음 머리 */
+.grp { display: flex; flex-direction: column; gap: 88px; }
+.grp-top { display: grid; grid-template-columns: 88px 560px 1fr; gap: 32px; align-items: end; padding-bottom: 18px; border-bottom: 2px solid var(--ink); }
+.grp-top .no { font: 800 56px/56px var(--font-sans); letter-spacing: -0.04em; color: var(--past); }
+.grp-top h2 { font: 800 32px/40px var(--font-sans); letter-spacing: -0.02em; }
+.grp-top .route { margin-top: 6px; font: 500 14px/20px var(--font-sans); color: var(--ink2); }
+.grp-top .notes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.grp-top .notes b { color: var(--ink); }
+.grp-top .notes div > b:first-child { display: block; margin-bottom: 4px; }
+
+/* 상태 표 */
+.spec { width: 1280px; padding: 36px 40px 40px; }
+.spec h3 { padding-bottom: 10px; border-bottom: 2px solid var(--ink); font: 800 20px/28px var(--font-sans); }
+.spec .tbl td { vertical-align: top; padding-top: 14px; padding-bottom: 14px; font-size: 13px; line-height: 20px; }
+.spec .tbl td:first-child { width: 230px; font-weight: 800; }
+.spec .tbl td:nth-child(2) { width: 300px; }
+.code { width: 1280px; padding: 36px 40px 40px; }
+.code h3 { padding-bottom: 10px; border-bottom: 2px solid var(--ink); font: 800 20px/28px var(--font-sans); }
+.code-cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 40px; margin-top: 20px; }
+.code pre { padding: 18px 20px; background: var(--fill); font: 500 12.5px/20px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); white-space: pre; overflow: hidden; }
+.code pre .cm { color: var(--ink2); }
+.code ul li { padding: 10px 0; border-bottom: 1px solid var(--rule); font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.code ul li b { color: var(--ink); }
+.code ul code { padding: 1px 4px; background: var(--fill); font: 500 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+
+/* ───────── 새로 그린 것 (코드에 없음) ───────── */
+
+/* 홈 위에 뜬 확인창: 프레임 안에 어두운 막(::backdrop 대신)과 창을 그대로 그린다 */
+.scrim { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: var(--overlay); }
+.dlg.static { position: relative; inset: auto; display: block; margin: 0; max-height: none; }
+.mob .dlg.static { width: 100%; padding: 20px; }
+.stage { width: 560px; padding: 20px; background-color: var(--bg); background-image: linear-gradient(var(--overlay), var(--overlay)); }
+.stage .dlg.static { width: 520px; }
+
+/* 새 기능 확인창 */
+.wn .dlg-body { gap: 0; }
+.wn-eb { margin-bottom: 4px; font: 700 12px/16px var(--font-sans); color: var(--red); }
+.wn-grp { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 18px; padding-bottom: 6px; border-bottom: 1px solid var(--ink); font: 800 13px/18px var(--font-sans); }
+.wn-grp small { font: 500 12px/16px var(--font-sans); color: var(--ink2); }
+.wn-list li { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.wn-list .n { font: 800 14px/22px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--past); }
+.wn-list h3 { font: 800 16px/22px var(--font-sans); letter-spacing: -0.01em; }
+.wn-list p { margin-top: 3px; font: 400 14px/21px var(--font-sans); color: var(--ink2); word-break: keep-all; overflow-wrap: anywhere; }
+.wn-go { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; }
+.wn-go .ic { width: 14px; height: 14px; }
+.wn-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
+.mob .wn-list p { font-size: 13px; line-height: 20px; }
+.mob .wn-list li { padding: 12px 0; }
+
+/* 시안 B · 한 장씩 */
+.wb-pic { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 16px 0 14px; padding: 16px; background: var(--fill); }
+.cv { position: relative; display: flex; flex-direction: column; justify-content: space-between; aspect-ratio: 2 / 3; padding: 8px 7px; overflow: hidden; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); }
+.cv b { font: 800 11px/14px var(--font-sans); letter-spacing: -0.02em; word-break: keep-all; }
+.cv.v1 { background: var(--ink); border-color: var(--ink); color: var(--on); }
+.cv.v2 { background: var(--fill2); border-color: var(--fill2); }
+.cv.v3 { background: repeating-linear-gradient(135deg, var(--fill2) 0 6px, var(--bg) 6px 12px); }
+.cv.v4 { border: 2px solid var(--ink); }
+.wb-t { font: 800 20px/28px var(--font-sans); letter-spacing: -0.01em; }
+.wb-p { margin-top: 6px; font: 400 14px/22px var(--font-sans); color: var(--ink2); word-break: keep-all; }
+.wb-dots { display: flex; gap: 6px; }
+.wb-dots i { width: 8px; height: 8px; background: var(--rule); }
+.wb-dots i.on { background: var(--ink); }
+.wb-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
+.wb-foot .acts { display: flex; gap: 8px; }
+
+/* 닫은 뒤 · NEW 꼬리표 (구매 요청 버튼 안) */
+.new-tag { display: inline-flex; align-items: center; height: 18px; margin-left: 2px; padding: 0 5px; background: var(--red); color: var(--on); font: 800 10px/1 var(--font-sans); letter-spacing: 0.04em; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- source: src/components/icon.tsx -->
+  <defs>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-arrowR" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/></symbol>
+  </defs>
+</svg>
+
+<div class="board">
+
+  <!-- ═══════════ 개요 ═══════════ -->
+  <section class="brief" data-doan-frame="brief" data-doan-title="개요 · 새 기능 안내">
+    <h1>새 기능이 나오면 홈에서 한 번 알려 줘요</h1>
+    <p class="lead">배포와 함께 나간 새 기능을 <b>홈에 처음 들어올 때 확인창으로 한 번</b> 보여 줘요. <b>멤버는 멤버 기능만</b>, <b>운영진은 멤버 기능에 운영 기능까지</b> 봐요. 닫으면 다시 뜨지 않고, 바뀐 자리에는 2주 동안 <b>NEW</b>가 붙어요. 모임 장소·일정 같은 운영 공지는 지금처럼 Slack 활동 안내 공지로 해요. <b>12/7 시안 A로 구현했어요.</b></p>
+    <ol class="phase four flow">
+      <li><b>1 · 배포</b>새 기능 커밋에 소식 한 묶음(<code>src/lib/whats-new.ts</code>)을 같이 넣어요. 관리자 화면에서 따로 쓰지 않아요.</li>
+      <li class="now"><b>2 · 홈에서 확인창</b>안 본 소식이 있으면 홈(<code>/</code>)에 들어올 때 떠요. 다른 화면으로 바로 들어오면 안 떠요.</li>
+      <li><b>3 · 닫으면 끝</b>[확인]이나 항목의 [열기]를 누르면 본 것으로 남아요(쿠키). 다시 뜨지 않아요.</li>
+      <li><b>4 · 2주 동안 NEW</b>바뀐 메뉴·버튼에 NEW. 확인창을 그냥 닫은 사람도 찾을 수 있게.</li>
+    </ol>
+    <div class="brief-cols">
+      <div>
+        <h3>정한 것 (12/7)</h3>
+        <ul>
+          <li><b>새 기능 안내만.</b> 운영 공지(모임·일정)는 Slack 활동 안내 공지가 맡고 있어서 겹치지 않게 해요.</li>
+          <li><b>멤버와 운영진 내용을 나눠요.</b> 항목마다 대상(모두 · 운영진). 운영진도 멤버로 책을 요청하니까, 운영진 창에는 두 묶음이 다 나와요 (02).</li>
+          <li><b>홈에서만.</b> Slack 마감 알림을 눌러 <code>/journal</code>로 바로 들어온 사람을 막지 않아요. 다음에 홈에 오면 떠요.</li>
+          <li><b>한 번만, 기기마다.</b> 본 기록은 쿠키(테마처럼). 폰과 PC에서 한 번씩 떠요. DB를 바꾸지 않아요.</li>
+          <li><b>오래된 소식은 안 띄워요.</b> 30일이 지난 소식은 새 멤버나 쿠키를 지운 사람에게도 안 떠요.</li>
+          <li><b>기능이 꺼져 있으면 빠져요.</b> 뭐 읽지?처럼 <code>YES24_API_KEY</code>가 없으면 숨는 기능은 소식에서도 빠져요.</li>
+        </ul>
+      </div>
+      <div class="ask">
+        <h3>정할 것 → 12/7 결정</h3>
+        <ul>
+          <li><i>Q1</i><span><b>시안 A(한 창에 목록) vs B(한 장씩).</b> → <b>A로 결정.</b> 소식이 2~4개라 한눈에 보이고 한 번에 닫혀요 (05는 채택 안 함).</span></li>
+          <li><i>Q2</i><span><b>보기 전용에게 운영진 항목도 보여 줄지.</b> → <b>운영진 기준으로 결정.</b> 운영진 묶음과 NEW를 운영진과 똑같이 봐요.</span></li>
+          <li><i>Q3</i><span><b>NEW 표시 2주</b>로 충분한지, 붙일지. → <b>2주로 결정.</b> 모바일 하단 탭은 자리가 없어 목차와 버튼에만 붙여요 (03).</span></li>
+          <li><i>Q4</i><span><b>첫 소식은 이번 yes24 작업(12/7).</b> → <b>시안 문구 그대로 결정</b> (01 · 02).</span></li>
+          <li><i>Q5</i><span><b>지난 소식 모아 보기</b>는 나중에. 필요해지면 푸터에 링크 하나로 충분해요. (코드에 없음)</span></li>
+        </ul>
+      </div>
+      <div>
+        <h3>코드</h3>
+        <ul>
+          <li><b>소식 목록</b>: <code>src/lib/whats-new.ts</code>의 <code>NEWS</code>. 묶음마다 id·날짜·조건·항목(대상·제목·설명·링크)·NEW 붙일 곳. 고르는 함수는 <code>pickNews</code>·<code>newMarks</code> (04)</li>
+          <li><b>본 기록</b>: 쿠키 <code>news_seen</code>에 마지막으로 본 묶음 id. 홈(<code>(app)/page.tsx</code>)이 읽어서 안 본 묶음만 확인창에 넘겨요. 뒤로 가기로 돌아와도 다시 안 뜨게 브라우저에서 한 번 더 봐요</li>
+          <li><b>확인창</b>: <code>src/components/whats-new.tsx</code>. 지금 쓰는 <code>dialog.dlg</code> 그대로, 홈에서만 <code>showModal()</code>. 닫을 때 쿠키를 쓰고, 항목 링크를 눌러도 본 것으로</li>
+          <li><b>NEW</b>: <code>(app)/layout.tsx</code> → <code>AppShell</code> 목차의 "아직 N" 자리(<code>.nav small</code>)와 구매 요청 버튼 안 꼬리표(<code>.new-tag</code>). 날짜만 보고 2주 뒤 저절로 사라져요</li>
+        </ul>
+      </div>
+    </div>
+    <p class="legend-new"><span><i></i>분홍 바탕 = 이번 작업으로 기존 화면에 새로 생긴 것 (12/7 구현)</span><span>05 시안 B는 채택 안 함 (코드에 없음)</span></p>
+  </section>
+
+  <!-- ═══════════ 01 멤버 ═══════════ -->
+  <section class="grp" data-doan-id="g-member">
+    <div class="grp-top">
+      <span class="no">01</span>
+      <div><h2>멤버 · 홈에서 한 번</h2><p class="route">홈(/)에 들어오면 → 확인창 → [확인] 또는 [열기]로 닫으면 끝</p></div>
+      <div class="notes">
+        <div><b>보이는 것</b>대상이 "모두"인 항목만. 이번 소식은 뭐 읽지?와 모두의 일지 표지 두 가지예요. 항목마다 그 화면으로 가는 링크.</div>
+        <div><b>안 보이는 것</b>운영진 항목(주문·배송 가격, 추천 분야 설정). 멤버에게 운영진 항목만 있는 소식이면 창이 뜨지 않아요.</div>
+      </div>
+    </div>
+    <div class="frames">
+
+      <!-- 멤버 · 데스크톱 -->
+      <div class="fw">
+        <p class="cap">멤버 · 데스크톱 1280 <span>· 이서연 · 12/7(월) 홈에 처음 들어왔을 때. 뒤는 지금 홈 그대로</span></p>
+        <div class="frame desk app-frame" data-doan-frame="member-desktop" data-doan-title="멤버 · 데스크톱" data-doan-implements="src/components/whats-new.tsx">
+          <div class="shell">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#" aria-current="page">홈</a><a class="nav" href="#">구매 요청<small>NEW</small></a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                </nav>
+                <div class="who"><b>이서연</b>멤버</div>
+              </div>
+            </aside>
+            <div class="maincol">
+              <main>
+                <div class="page-head home-head">
+                  <div>
+                    <h1 class="t-title">12월 7일 월요일</h1>
+                    <p class="page-sub">서연님 할 일 1개 — <b>11월 회차 일지</b> <em>3일 남음</em>. 12월 책은 1권 요청해 두었어요.</p>
+                  </div>
+                </div>
+                <section class="home-sec">
+                  <div class="block-head"><h2 class="t-heading">12월 일정</h2></div>
+                  <p class="fold-ph" style="height:150px">이번 달 날짜 줄과 회차 막대 (지금 홈 그대로)</p>
+                </section>
+                <section class="home-sec">
+                  <div class="block-head"><h2 class="t-heading">회차별 내 상태</h2><p>요청 → 주문 → 배송 → 읽기 → 마감</p></div>
+                  <div class="tbl-wrap">
+                    <table class="tbl home-route">
+                      <thead><tr><th>회차</th><th>단계</th><th>내 상태</th><th>할 일</th></tr></thead>
+                      <tbody>
+                        <tr>
+                          <td><b class="home-round">12월 회차</b><span class="home-sub">요청 받는 중</span></td>
+                          <td><ol class="stops"><li class="now">요청</li><li>주문</li><li>배송</li><li>읽기</li><li>마감</li></ol></td>
+                          <td class="home-state"><b>1권 요청 · 14,880원 남음</b><div class="home-meter"><span style="width:50.4%"></span></div><span>15,120 / 30,000원 사용</span></td>
+                          <td><div class="home-do"><a class="btn" href="#"><svg class="ic"><use href="#i-plus"/></svg>한 권 더 요청</a><span class="hint">12/12까지 바꿀 수 있어요</span></div></td>
+                        </tr>
+                        <tr>
+                          <td><b class="home-round">11월 회차</b><span class="home-sub">읽는 중</span></td>
+                          <td><ol class="stops"><li class="done">요청</li><li class="done">주문</li><li class="done">배송</li><li class="now">읽기</li><li>마감</li></ol></td>
+                          <td class="home-state"><span class="mark no">일지 미작성</span><span>읽을 책: 급류</span><span>동아리 9 / 21명 제출</span></td>
+                          <td><div class="home-do"><a class="btn btn-primary" href="#">일지 쓰기<svg class="ic"><use href="#i-arrowR"/></svg></a><a class="link" href="#">모두의 일지 읽기</a></div></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              </main>
+            </div>
+          </div>
+
+          <div class="scrim">
+            <dialog class="dlg static wn" open aria-labelledby="wm-t" data-doan-id="member-dialog">
+              <div class="dlg-body">
+                <header>
+                  <p class="wn-eb">새 기능 · 12월 7일</p>
+                  <h2 id="wm-t">시끌북적에 새로 생겼어요</h2>
+                </header>
+                <ol class="wn-list">
+                  <li data-doan-id="item-discover">
+                    <span class="n">01</span>
+                    <div>
+                      <h3>뭐 읽지?</h3>
+                      <p>yes24 베스트셀러·스테디셀러·신간에서 골라 그 자리에서 바로 요청해요. 한도와 마감은 지금과 같아요.</p>
+                      <a class="link wn-go" href="#">뭐 읽지? 열기<svg class="ic"><use href="#i-arrowR"/></svg></a>
+                    </div>
+                  </li>
+                  <li data-doan-id="item-covers">
+                    <span class="n">02</span>
+                    <div>
+                      <h3>모두의 일지에 책 표지</h3>
+                      <p>일지마다 책 표지가 붙어요. 표지를 누르면 yes24 상품 페이지가 열려요.</p>
+                      <a class="link wn-go" href="#">모두의 일지 보기<svg class="ic"><use href="#i-arrowR"/></svg></a>
+                    </div>
+                  </li>
+                </ol>
+                <div class="wn-foot">
+                  <span class="hint">이 안내는 한 번만 보여요</span>
+                  <button class="btn btn-primary" type="button">확인</button>
+                </div>
+              </div>
+            </dialog>
+          </div>
+        </div>
+      </div>
+
+      <!-- 멤버 · 모바일 -->
+      <div class="fw">
+        <p class="cap">멤버 · 모바일 390 <span>· 같은 창, 화면 폭에 맞춤</span></p>
+        <div class="frame mob app-frame" data-doan-frame="member-mobile" data-doan-title="멤버 · 모바일" data-doan-implements="src/components/whats-new.tsx">
+          <div class="shell">
+            <div class="maincol">
+              <header class="appbar"><a class="logo" href="#">시끌북적</a><div class="appbar-right"><span class="mono" aria-hidden="true">서</span></div></header>
+              <main>
+                <div class="page-head home-head">
+                  <div>
+                    <h1 class="t-title">12월 7일 월요일</h1>
+                    <p class="page-sub">서연님 할 일 1개 — <b>11월 회차 일지</b> <em>3일 남음</em>.</p>
+                  </div>
+                </div>
+                <section aria-label="다가오는 마감">
+                  <ul class="home-board">
+                    <li class="today"><span class="d">7<small>월</small></span><span class="w"><b>오늘</b></span><span></span></li>
+                    <li><span class="d">10<small>목</small></span><span class="w"><b>11월 회차 일지 마감</b><span class="red">일지 미작성 · 급류</span></span><span class="left red">3일</span></li>
+                    <li><span class="d">12<small>토</small></span><span class="w"><b>12월 회차 책 요청 마감</b><span>1권 요청 · 14,880원 남음</span></span><span class="left">5일</span></li>
+                  </ul>
+                  <a class="btn btn-primary btn-block home-cta" href="#">11월 회차 일지 쓰기<svg class="ic"><use href="#i-arrowR"/></svg></a>
+                </section>
+              </main>
+            </div>
+            <nav class="tabs" aria-label="하단 메뉴"><a href="#" aria-current="page">홈</a><a href="#">구매 요청</a><a href="#">일지</a><a href="#">내 기록</a></nav>
+          </div>
+
+          <div class="scrim">
+            <dialog class="dlg static wn" open aria-labelledby="wmm-t">
+              <div class="dlg-body">
+                <header>
+                  <p class="wn-eb">새 기능 · 12월 7일</p>
+                  <h2 id="wmm-t">시끌북적에 새로 생겼어요</h2>
+                </header>
+                <ol class="wn-list">
+                  <li>
+                    <span class="n">01</span>
+                    <div>
+                      <h3>뭐 읽지?</h3>
+                      <p>yes24 베스트셀러·스테디셀러·신간에서 골라 그 자리에서 바로 요청해요. 한도와 마감은 지금과 같아요.</p>
+                      <a class="link wn-go" href="#">뭐 읽지? 열기<svg class="ic"><use href="#i-arrowR"/></svg></a>
+                    </div>
+                  </li>
+                  <li>
+                    <span class="n">02</span>
+                    <div>
+                      <h3>모두의 일지에 책 표지</h3>
+                      <p>일지마다 책 표지가 붙어요. 표지를 누르면 yes24 상품 페이지가 열려요.</p>
+                      <a class="link wn-go" href="#">모두의 일지 보기<svg class="ic"><use href="#i-arrowR"/></svg></a>
+                    </div>
+                  </li>
+                </ol>
+                <div class="wn-foot">
+                  <span class="hint">이 안내는 한 번만 보여요</span>
+                  <button class="btn btn-primary" type="button">확인</button>
+                </div>
+              </div>
+            </dialog>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 02 운영진 ═══════════ -->
+  <section class="grp" data-doan-id="g-staff">
+    <div class="grp-top">
+      <span class="no">02</span>
+      <div><h2>운영진 · 모두 + 운영진 두 묶음</h2><p class="route">같은 확인창에 묶음 제목으로 나눠요 · 운영진 묶음은 운영 화면으로 가는 링크</p></div>
+      <div class="notes">
+        <div><b>보이는 것</b>위에 "모두에게"(멤버와 같은 내용), 아래 "운영진에게". 운영진도 멤버로 책을 요청해서 둘 다 봐요.</div>
+        <div><b>순서</b>번호는 창 안에서 이어져요(01–04). 추천 분야는 멤버가 뭐 읽지?를 쓰기 전에 체크해 두면 좋아서 설명에 적어요.</div>
+      </div>
+    </div>
+    <div class="frames">
+
+      <!-- 운영진 · 데스크톱 -->
+      <div class="fw">
+        <p class="cap">운영진 · 데스크톱 1280 <span>· 김하늘(총무) · 12/7(월) 홈</span></p>
+        <div class="frame desk app-frame" data-doan-frame="staff-desktop" data-doan-title="운영진 · 데스크톱" data-doan-implements="src/components/whats-new.tsx">
+          <div class="shell">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#" aria-current="page">홈</a><a class="nav" href="#">구매 요청<small>NEW</small></a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                  <p class="grp-t">운영</p>
+                  <a class="nav" href="#">회차 현황</a><a class="nav" href="#">활동 사진<small>아직 2</small></a><a class="nav" href="#">주문·배송<small>NEW</small></a><a class="nav" href="#">멤버</a><a class="nav" href="#">설정</a>
+                </nav>
+                <div class="who"><b>김하늘</b>총무</div>
+              </div>
+            </aside>
+            <div class="maincol">
+              <main>
+                <div class="page-head home-head">
+                  <div>
+                    <h1 class="t-title">12월 7일 월요일</h1>
+                    <p class="page-sub">하늘님 할 일 1개 — <b>11월 회차 일지</b> <em>3일 남음</em>. 12월 책은 2권 요청해 두었어요.</p>
+                  </div>
+                </div>
+                <section class="home-sec">
+                  <div class="block-head"><h2 class="t-heading">12월 일정</h2></div>
+                  <p class="fold-ph" style="height:150px">이번 달 날짜 줄과 회차 막대 (지금 홈 그대로)</p>
+                </section>
+                <section class="home-sec">
+                  <div class="block-head"><h2 class="t-heading">회차별 내 상태</h2><p>요청 → 주문 → 배송 → 읽기 → 마감</p></div>
+                  <p class="fold-ph" style="height:260px">회차별 내 상태 표 (지금 홈 그대로)</p>
+                </section>
+              </main>
+            </div>
+          </div>
+
+          <div class="scrim">
+            <dialog class="dlg static wn" open aria-labelledby="ws-t" data-doan-id="staff-dialog">
+              <div class="dlg-body">
+                <header>
+                  <p class="wn-eb">새 기능 · 12월 7일</p>
+                  <h2 id="ws-t">시끌북적에 새로 생겼어요</h2>
+                </header>
+                <p class="wn-grp" style="margin-top:14px">모두에게<small>멤버도 같이 봐요</small></p>
+                <ol class="wn-list">
+                  <li>
+                    <span class="n">01</span>
+                    <div>
+                      <h3>뭐 읽지?</h3>
+                      <p>yes24 베스트셀러·스테디셀러·신간에서 골라 그 자리에서 바로 요청해요. 한도와 마감은 지금과 같아요.</p>
+                      <a class="link wn-go" href="#">뭐 읽지? 열기<svg class="ic"><use href="#i-arrowR"/></svg></a>
+                    </div>
+                  </li>
+                  <li>
+                    <span class="n">02</span>
+                    <div>
+                      <h3>모두의 일지에 책 표지</h3>
+                      <p>일지마다 책 표지가 붙어요. 표지를 누르면 yes24 상품 페이지가 열려요.</p>
+                      <a class="link wn-go" href="#">모두의 일지 보기<svg class="ic"><use href="#i-arrowR"/></svg></a>
+                    </div>
+                  </li>
+                </ol>
+                <p class="wn-grp" data-doan-id="staff-grp">운영진에게<small>운영진·보기 전용만</small></p>
+                <ol class="wn-list">
+                  <li data-doan-id="item-orders">
+                    <span class="n">03</span>
+                    <div>
+                      <h3>주문·배송에 지금 yes24 가격</h3>
+                      <p>요청 금액과 지금 판매가가 다르면 줄마다 보여 주고, 품절·예약판매는 경고해요. 교보 요청도 yes24 상품 페이지로 바로 열려요.</p>
+                      <a class="link wn-go" href="#">주문·배송 열기<svg class="ic"><use href="#i-arrowR"/></svg></a>
+                    </div>
+                  </li>
+                  <li data-doan-id="item-cats">
+                    <span class="n">04</span>
+                    <div>
+                      <h3>뭐 읽지? 추천 분야</h3>
+                      <p>회사 규정상 살 수 있는 yes24 분야를 체크해요. 체크한 분야만 멤버 추천 목록에 나와요.</p>
+                      <a class="link wn-go" href="#">설정 열기<svg class="ic"><use href="#i-arrowR"/></svg></a>
+                    </div>
+                  </li>
+                </ol>
+                <div class="wn-foot">
+                  <span class="hint">이 안내는 한 번만 보여요</span>
+                  <button class="btn btn-primary" type="button">확인</button>
+                </div>
+              </div>
+            </dialog>
+          </div>
+        </div>
+      </div>
+
+      <!-- 운영진 · 모바일 -->
+      <div class="fw">
+        <p class="cap">운영진 · 모바일 390 <span>· 네 항목까지 한 화면에 들어가요. 더 많으면 창 안에서 넘겨 봐요</span></p>
+        <div class="frame mob app-frame" data-doan-frame="staff-mobile" data-doan-title="운영진 · 모바일" data-doan-implements="src/components/whats-new.tsx">
+          <div class="shell">
+            <div class="maincol">
+              <header class="appbar"><a class="logo" href="#">시끌북적</a><div class="appbar-right"><span class="mono" aria-hidden="true">늘</span></div></header>
+              <main>
+                <div class="page-head home-head">
+                  <div>
+                    <h1 class="t-title">12월 7일 월요일</h1>
+                    <p class="page-sub">하늘님 할 일 1개 — <b>11월 회차 일지</b> <em>3일 남음</em>.</p>
+                  </div>
+                </div>
+                <p class="fold-ph" style="height:240px">다가오는 마감 (지금 홈 그대로)</p>
+              </main>
+            </div>
+            <nav class="tabs" aria-label="하단 메뉴"><a href="#" aria-current="page">홈</a><a href="#">구매 요청</a><a href="#">일지</a><a href="#">내 기록</a><a href="#">운영</a></nav>
+          </div>
+
+          <div class="scrim">
+            <dialog class="dlg static wn" open aria-labelledby="wsm-t">
+              <div class="dlg-body">
+                <header>
+                  <p class="wn-eb">새 기능 · 12월 7일</p>
+                  <h2 id="wsm-t">시끌북적에 새로 생겼어요</h2>
+                </header>
+                <p class="wn-grp" style="margin-top:12px">모두에게<small>멤버도 같이 봐요</small></p>
+                <ol class="wn-list">
+                  <li>
+                    <span class="n">01</span>
+                    <div>
+                      <h3>뭐 읽지?</h3>
+                      <p>yes24 베스트셀러·스테디셀러·신간에서 골라 그 자리에서 바로 요청해요.</p>
+                      <a class="link wn-go" href="#">뭐 읽지? 열기<svg class="ic"><use href="#i-arrowR"/></svg></a>
+                    </div>
+                  </li>
+                  <li>
+                    <span class="n">02</span>
+                    <div>
+                      <h3>모두의 일지에 책 표지</h3>
+                      <p>일지마다 책 표지가 붙어요. 누르면 yes24 상품 페이지가 열려요.</p>
+                      <a class="link wn-go" href="#">모두의 일지 보기<svg class="ic"><use href="#i-arrowR"/></svg></a>
+                    </div>
+                  </li>
+                </ol>
+                <p class="wn-grp">운영진에게<small>운영진·보기 전용만</small></p>
+                <ol class="wn-list">
+                  <li>
+                    <span class="n">03</span>
+                    <div>
+                      <h3>주문·배송에 지금 yes24 가격</h3>
+                      <p>요청 금액과 지금 판매가가 다르면 보여 주고, 품절·예약판매는 경고해요.</p>
+                      <a class="link wn-go" href="#">주문·배송 열기<svg class="ic"><use href="#i-arrowR"/></svg></a>
+                    </div>
+                  </li>
+                  <li>
+                    <span class="n">04</span>
+                    <div>
+                      <h3>뭐 읽지? 추천 분야</h3>
+                      <p>살 수 있는 yes24 분야를 체크해요. 체크한 분야만 추천에 나와요.</p>
+                      <a class="link wn-go" href="#">설정 열기<svg class="ic"><use href="#i-arrowR"/></svg></a>
+                    </div>
+                  </li>
+                </ol>
+                <div class="wn-foot">
+                  <span class="hint">이 안내는 한 번만 보여요</span>
+                  <button class="btn btn-primary" type="button">확인</button>
+                </div>
+              </div>
+            </dialog>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 03 닫은 뒤 ═══════════ -->
+  <section class="grp" data-doan-id="g-after">
+    <div class="grp-top">
+      <span class="no">03</span>
+      <div><h2>닫은 뒤 · 2주 동안 NEW</h2><p class="route">확인창은 다시 안 뜨고, 바뀐 자리에 NEW가 12/21까지 남아요</p></div>
+      <div class="notes">
+        <div><b>어디에</b>왼쪽 목차는 "활동 사진 · 아직 N"과 같은 자리(빨간 작은 글자). 버튼에는 빨간 꼬리표. 모바일 하단 탭은 자리가 없어 붙이지 않아요.</div>
+        <div><b>언제까지</b>소식 날짜 + 14일. 본 기록과 상관없이 날짜만 봐요. 운영진 항목(주문·배송)은 운영진 목차에만.</div>
+      </div>
+    </div>
+    <div class="frames">
+
+      <!-- 구매 요청 · 데스크톱 · NEW -->
+      <div class="fw">
+        <p class="cap">구매 요청 · 데스크톱 · 위쪽만 <span>· 목차의 NEW와 [뭐 읽지?] 버튼의 꼬리표</span></p>
+        <div class="frame desk short app-frame" data-doan-frame="after-desktop" data-doan-title="닫은 뒤 · 구매 요청 · 데스크톱" data-doan-implements="src/app/(app)/requests/page.tsx">
+          <div class="shell">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#">홈</a><a class="nav" href="#" aria-current="page">구매 요청<small>NEW</small></a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                </nav>
+              </div>
+            </aside>
+            <div class="maincol">
+              <main>
+                <div class="page-head">
+                  <div>
+                    <h1 class="t-title">책 요청</h1>
+                    <p class="page-sub">12월 회차 요청 마감 <b>12/12</b><span class="dday">D-5</span></p>
+                  </div>
+                  <a class="btn is-new" href="#" data-doan-id="discover-new"><svg class="ic"><use href="#i-book"/></svg>뭐 읽지? 추천 보기<span class="new-tag">NEW</span></a>
+                </div>
+                <p class="note"><svg class="ic"><use href="#i-info"/></svg><span>지금 읽는 11월 회차 책이 아니라, 12월에 읽을 책을 요청해요.</span></p>
+                <p class="fold-ph" style="height:96px">새 요청 폼 · 내 요청 (지금 그대로)</p>
+              </main>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 구매 요청 · 모바일 · NEW -->
+      <div class="fw">
+        <p class="cap">구매 요청 · 모바일 · 위쪽만 <span>· 하단 탭에는 NEW 없음</span></p>
+        <div class="frame mob app-frame" data-doan-frame="after-mobile" data-doan-title="닫은 뒤 · 구매 요청 · 모바일" data-doan-implements="src/app/(app)/requests/page.tsx" style="height:400px">
+          <div class="shell" style="min-height:400px">
+            <div class="maincol">
+              <header class="appbar"><a class="logo" href="#">시끌북적</a><div class="appbar-right"><span class="mono" aria-hidden="true">서</span></div></header>
+              <main>
+                <div class="page-head">
+                  <div>
+                    <h1 class="t-title">책 요청</h1>
+                    <p class="page-sub">12월 회차 요청 마감 <b>12/12</b><span class="dday">D-5</span></p>
+                  </div>
+                  <a class="btn is-new" href="#"><svg class="ic"><use href="#i-book"/></svg>뭐 읽지? 추천 보기<span class="new-tag">NEW</span></a>
+                </div>
+                <p class="fold-ph" style="height:80px">안내 · 새 요청 폼 (지금 그대로)</p>
+              </main>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 04 규칙 · 코드 ═══════════ -->
+  <section class="grp" data-doan-id="g-rules">
+    <div class="grp-top">
+      <span class="no">04</span>
+      <div><h2>언제 뜨고 언제 안 뜨나 · 코드</h2><p class="route">소식은 코드 안 목록, 본 기록은 쿠키, 확인창은 홈에서만</p></div>
+      <div class="notes">
+        <div><b>DB</b>바꾸지 않아요. 마이그레이션·RLS 없음.</div>
+        <div><b>새 기능을 낼 때</b>기능 커밋에 <code style="padding:1px 4px;background:var(--fill)">whats-new.ts</code> 묶음 하나를 같이 넣으면 배포와 함께 떠요.</div>
+      </div>
+    </div>
+    <div class="frames">
+
+      <div class="fw">
+        <p class="cap">상태 표 <span>· 쿠키 <code>news_seen</code> = 마지막으로 본 묶음 id</span></p>
+        <div class="frame spec" data-doan-frame="rules" data-doan-title="뜨는 조건" data-doan-implements="src/lib/whats-new.ts">
+          <h3>뜨는 조건</h3>
+          <table class="tbl">
+            <thead><tr><th>경우</th><th>보이는 것</th><th>이유</th></tr></thead>
+            <tbody>
+              <tr><td>안 본 소식이 있고 홈에 들어옴</td><td>확인창 (01 · 02)</td><td>한 번만. [확인]·[열기]·Esc 어느 쪽으로 닫아도 본 것으로 남아요.</td></tr>
+              <tr><td>다른 화면으로 바로 들어옴</td><td>안 떠요</td><td>Slack 알림을 눌러 일지를 쓰러 온 사람을 막지 않게. 다음에 홈에 오면 떠요.</td></tr>
+              <tr><td>안 본 소식이 두 묶음 이상</td><td>최근 묶음만 펼치고, 그 아래 "지난 소식" 제목 한 줄씩</td><td>오래 안 들어온 사람에게 창이 길어지지 않게. 지난 묶음도 같이 본 것으로.</td></tr>
+              <tr><td>소식 날짜가 30일 지남</td><td>안 떠요</td><td>새 멤버, 쿠키를 지운 사람에게 지난 소식이 쏟아지지 않게.</td></tr>
+              <tr><td>내 대상 항목이 하나도 없음</td><td>안 떠요</td><td>운영진 기능만 바뀐 묶음은 멤버에게 뜨지 않아요. 내 항목이 있는 묶음만 세요.</td></tr>
+              <tr><td>기능이 꺼져 있음</td><td>그 항목만 빠져요. 다 빠지면 안 뜨고 본 것으로도 안 남겨요</td><td>예: <code>YES24_API_KEY</code>가 없으면 뭐 읽지?가 숨어요. 키를 넣으면 30일 안에서 떠요.</td></tr>
+              <tr><td>보기 전용</td><td>운영진 항목도 보여요 (Q2)</td><td>운영 화면을 운영진과 똑같이 봐요. 링크도 같아요.</td></tr>
+              <tr><td>폰과 PC</td><td>기기마다 한 번씩</td><td>쿠키라서. 소식이 드물어 괜찮다고 봤어요. 한 번만 띄우려면 <code>members</code>에 칸 하나 + 마이그레이션.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="fw">
+        <p class="cap">소식 목록 <span>· 첫 소식은 이번 yes24 작업 (Q4, 설명은 줄임)</span></p>
+        <div class="frame code" data-doan-frame="news-data" data-doan-title="소식 목록 · whats-new.ts" data-doan-implements="src/lib/whats-new.ts">
+          <h3>src/lib/whats-new.ts (새 파일)</h3>
+          <div class="code-cols">
+<pre><span class="cm">// 새 기능 소식. 최근 묶음이 위. 배포와 함께 나간다</span>
+export const NEWS: News[] = [
+  {
+    id: "2026-12-07-yes24",
+    date: "2026-12-07",
+    needs: "yes24",          <span class="cm">// 꺼져 있으면 묶음째 빠짐</span>
+    items: [
+      { to: "all",   title: "뭐 읽지?",
+        body: "yes24 베스트셀러·…",
+        href: "/requests/discover", cta: "뭐 읽지? 열기" },
+      { to: "all",   title: "모두의 일지에 책 표지",
+        body: "일지마다 책 표지가…",
+        href: "/journals", cta: "모두의 일지 보기" },
+      { to: "staff", title: "주문·배송에 지금 yes24 가격",
+        body: "요청 금액과 지금 판매가가…",
+        href: "/admin/orders", cta: "주문·배송 열기" },
+      { to: "staff", title: "뭐 읽지? 추천 분야",
+        body: "회사 규정상 살 수 있는…",
+        href: "/admin/settings", cta: "설정 열기" },
+    ],
+    <span class="cm">// 14일 동안 NEW</span>
+    marks: ["/requests", "/requests/discover", "/admin/orders"],
+  },
+];</pre>
+            <ul>
+              <li><b>to</b>: <code>all</code>은 모두, <code>staff</code>는 운영진·보기 전용. 운영진 창은 <code>all</code> 묶음 다음에 <code>staff</code> 묶음</li>
+              <li><b>needs</b>: 그 기능이 켜져 있을 때만 (<code>yes24</code> = <code>YES24_API_KEY</code>). 화면(홈·레이아웃·구매 요청)이 켜짐 여부를 넘겨요</li>
+              <li><b>marks</b>: NEW를 붙일 메뉴·버튼의 주소. 목차는 <code>AppShell</code>의 배지 자리, 버튼은 그 화면에서</li>
+              <li><b>본 기록</b>: 쿠키 <code>news_seen</code>(1년). 홈이 읽어 안 본 묶음만 확인창에 넘겨요. 닫을 때 브라우저가 쿠키를 써요(서버 왕복 없음)</li>
+              <li><b>테스트</b>: <code>tests/unit/whats-new.test.ts</code> (대상·30일·14일·조건·여러 묶음·실제 목록 모양)</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 05 시안 B ═══════════ -->
+  <section class="grp" data-doan-id="g-alt">
+    <div class="grp-top">
+      <span class="no">05</span>
+      <div><h2>시안 B · 한 장씩 넘기기</h2><p class="route">비교용 · 12/7 A(01 · 02의 한 창 목록)로 결정해서 채택 안 함</p></div>
+      <div class="notes">
+        <div><b>좋은 점</b>한 기능에 그림 자리를 크게 줄 수 있어요. 기능이 하나뿐인 소식에는 잘 맞아요.</div>
+        <div><b>아쉬운 점</b>몇 개인지 끝까지 넘겨야 알고, [다음]을 여러 번 눌러야 닫혀요. 그림 자리는 소식마다 따로 만들어야 해요.</div>
+      </div>
+    </div>
+    <div class="frames">
+      <div class="fw">
+        <p class="cap">시안 B · 멤버 · 1 / 2 <span>· 마지막 장에서 [다음] 대신 [확인]</span><span class="nc">채택 안 함 · 코드에 없음</span></p>
+        <div class="frame stage" data-doan-frame="alt-b" data-doan-title="시안 B · 한 장씩">
+          <dialog class="dlg static wn" open aria-labelledby="wb-t">
+            <div class="dlg-body">
+              <header>
+                <p class="wn-eb">새 기능 · 12월 7일</p>
+                <h2 id="wb-t">시끌북적에 새로 생겼어요</h2>
+              </header>
+              <div class="wb-pic" aria-hidden="true">
+                <span class="cv v1"><b>소년이 온다</b></span>
+                <span class="cv v4"><b>작별하지 않는다</b></span>
+                <span class="cv v2"><b>프로젝트 헤일메리</b></span>
+                <span class="cv v3"><b>이처럼 사소한 것들</b></span>
+              </div>
+              <h3 class="wb-t">뭐 읽지?</h3>
+              <p class="wb-p">yes24 베스트셀러·스테디셀러·신간에서 골라 그 자리에서 바로 요청해요. 한도와 마감은 지금과 같아요.</p>
+              <a class="link wn-go" href="#">뭐 읽지? 열기<svg class="ic"><use href="#i-arrowR"/></svg></a>
+              <div class="wb-foot">
+                <span class="wb-dots" aria-label="2개 중 1번째"><i class="on"></i><i></i></span>
+                <span class="acts"><button class="btn btn-ghost" type="button">닫기</button><button class="btn btn-primary" type="button">다음<svg class="ic"><use href="#i-arrowR"/></svg></button></span>
+              </div>
+            </div>
+          </dialog>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>
