@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="doan:canvas" content="footer-credit-drafts">
+<meta name="doan:width" content="1960">
+<title>푸터 겹침 정리 시안</title>
+<link rel="stylesheet" href="../../src/app/globals.css">
+<style>
+/* 앱 글꼴: layout.tsx의 next/font(Pretendard) 대신 같은 파일을 직접 */
+@font-face { font-family: "Pretendard Variable"; src: url("../../src/app/fonts/PretendardVariable.woff2") format("woff2-variations"); font-weight: 45 920; font-display: swap; }
+:root { --font-pretendard: "Pretendard Variable"; }
+
+/* Tailwind preflight 중 화면에 보이는 것만 (globals.css 첫 줄 @import "tailwindcss"는 캔버스에서 풀리지 않는다) */
+*, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
+button, input, select { font: inherit; color: inherit; background: transparent; }
+ol, ul { list-style: none; }
+h1, h2, h3, h4 { font-size: inherit; font-weight: inherit; }
+a { color: inherit; text-decoration: inherit; }
+svg { display: block; vertical-align: middle; }
+
+/* globals.css의 화면 높이 단위(vh)는 보드 전체 높이로 풀리므로 픽셀로 덮는다 */
+.shell { min-height: 0; }
+.side-inner { position: static; height: auto; min-height: 100%; }
+
+/* ───────── 보드 (yes24-books와 같은 틀) ───────── */
+body { background: var(--fill2); }
+.board { width: 1960px; padding: 96px 80px; display: flex; flex-direction: column; gap: 112px; }
+/* 프레임 위쪽은 Doan이 프레임 제목을 그리는 자리라 비워 둔다. 설명 캡션은 프레임 아래에 둔다 */
+.frames { display: flex; flex-wrap: wrap; gap: 120px 64px; align-items: flex-start; }
+.fw { display: flex; flex-direction: column; gap: 16px; }
+.fw > .cap { order: 2; }
+.cap { max-width: 1280px; font: 700 14px/20px var(--font-sans); color: var(--ink); }
+.cap span { font-weight: 400; color: var(--ink2); }
+.mob + .cap, .fw.m .cap { max-width: 390px; }
+.nc { display: inline-flex; align-items: center; height: 20px; margin-left: 6px; padding: 0 6px; border: 1px dashed var(--red); color: var(--red); font: 700 11px/1 var(--font-sans); vertical-align: 1px; }
+.nc.in { border-style: solid; border-color: var(--ink); color: var(--ink); }
+.frame { position: relative; overflow: hidden; background: var(--bg); box-shadow: var(--shadow); }
+.desk { width: 1280px; }
+.desk .shell { min-height: 820px; }
+.mob { width: 390px; }
+.mob .shell { min-height: 844px; }
+.fold-ph { padding: 14px 16px; border: 1px dashed var(--rule); font: 500 13px/20px var(--font-sans); color: var(--ink2); }
+/* 이번 시안에서 옮기거나 바꾼 것 (코드에 없음): 분홍 형광펜. 바탕만 칠해서 옆줄 글자를 가리지 않는다 */
+.is-new { background-color: var(--red-soft); box-shadow: 0 0 0 3px var(--red-soft); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+/* 지금 화면의 문제 표시 (디자인이 아니라 주석) */
+.anno { position: relative; }
+.anno::before { content: ""; position: absolute; z-index: 2; inset: -8px; border: 2px dashed var(--red); pointer-events: none; }
+/* 푸터는 프레임 바닥에 붙어 있어서 아래 점선만 안쪽으로 */
+.foot-in.anno::before { inset: -8px -8px 4px; }
+.anno::after { content: attr(data-anno); position: absolute; z-index: 2; top: -20px; right: -8px; padding: 2px 8px; background: var(--red); color: var(--on); font: 700 12px/18px var(--font-sans); white-space: nowrap; }
+
+/* 개요 */
+.brief { width: 1800px; padding: 56px 64px 60px; background: var(--bg); border: 2px solid var(--ink); }
+.brief h1 { font: 800 44px/52px var(--font-sans); letter-spacing: -0.03em; }
+.lead { margin-top: 14px; max-width: 100ch; font: 500 17px/28px var(--font-sans); color: var(--ink2); }
+.lead b { color: var(--ink); }
+.brief-cols { margin-top: 40px; display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 48px; }
+.brief-cols h3 { padding-bottom: 8px; border-bottom: 2px solid var(--ink); font: 800 15px/22px var(--font-sans); }
+.brief-cols li { padding: 10px 0; border-bottom: 1px solid var(--rule); font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.brief-cols li b { color: var(--ink); }
+.brief-cols .pick li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 6px; }
+.brief-cols .pick li > i { font: 800 15px/22px var(--font-sans); font-style: normal; color: var(--ink); }
+.rec { display: inline-flex; align-items: center; height: 20px; margin-left: 6px; padding: 0 7px; background: var(--ink); color: var(--on); font: 700 11px/1 var(--font-sans); vertical-align: 1px; }
+.brief code { padding: 1px 4px; background: var(--fill); font: 500 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+.legend-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; margin-top: 28px; font: 500 13px/20px var(--font-sans); color: var(--ink2); }
+.legend-new > span { display: inline-flex; align-items: center; gap: 8px; }
+.legend-new i { display: inline-block; width: 28px; height: 16px; background: var(--red-soft); }
+.decided { margin-top: 16px; display: inline-flex; gap: 10px; padding: 10px 14px; border: 2px solid var(--ink); font: 500 14px/22px var(--font-sans); color: var(--ink2); }
+.decided b { color: var(--ink); }
+.legend-new i.dash { background: none; border: 2px dashed var(--red); }
+
+/* 묶음 머리 */
+.grp { display: flex; flex-direction: column; gap: 88px; }
+.grp-top { display: grid; grid-template-columns: 88px 560px 1fr; gap: 32px; align-items: end; padding-bottom: 18px; border-bottom: 2px solid var(--ink); }
+.grp-top .no { font: 800 56px/56px var(--font-sans); letter-spacing: -0.04em; color: var(--past); }
+.grp-top h2 { font: 800 32px/40px var(--font-sans); letter-spacing: -0.02em; }
+.grp-top h2 .rec { height: 24px; padding: 0 10px; font-size: 13px; vertical-align: 6px; margin-left: 10px; }
+.grp-top .route { margin-top: 6px; font: 500 14px/20px var(--font-sans); color: var(--ink2); }
+.grp-top .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.grp-top .notes b { color: var(--ink); }
+.grp-top .notes div > b:first-child { display: block; margin-bottom: 4px; }
+
+/* ───────── 화면 조각 (yes24-books와 같은 자리 표시) ───────── */
+/* 표지 자리: 실제로는 yes24 표지 이미지. 시안에서는 무채색 판형으로 대신한다 */
+.cv { position: relative; display: flex; flex-direction: column; justify-content: space-between; aspect-ratio: 2 / 3; padding: 12px 11px; overflow: hidden; border: 1px solid var(--rule); background: var(--fill); color: var(--ink); }
+.cv b { font: 800 15px/19px var(--font-sans); letter-spacing: -0.02em; word-break: keep-all; }
+.cv small { font: 600 10px/12px var(--font-sans); }
+.cv.v1 { background: var(--ink); border-color: var(--ink); color: var(--on); }
+.cv.v2 { background: var(--fill2); border-color: var(--fill2); }
+.cv.v3 { background: repeating-linear-gradient(135deg, var(--fill2) 0 6px, var(--bg) 6px 12px); }
+.cv.v4 { background: var(--bg); border: 2px solid var(--ink); }
+.cv.v6 { background: linear-gradient(var(--bg) 0 58%, var(--ink) 58%); border-color: var(--ink); }
+.cv.v6 small { color: var(--on); }
+.dc-cv .cv { padding-top: 40px; }
+.dc-cv .cv.v1 + .dc-rank { background: var(--bg); color: var(--ink); }
+.dc-cats a { cursor: default; }
+/* yes24 로고 자리: 실제로는 API 응답 meta.logoUrl 이미지 */
+.yes-logo { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: 1.5px solid var(--ink); background: var(--bg); font: 900 11px/1 var(--font-sans); letter-spacing: 0.02em; color: var(--ink); }
+.yes-logo.sm { height: 18px; padding: 0 5px; font-size: 10px; }
+@container app (max-width: 767px) {
+  .cv, .dc-cv .cv { padding: 8px 7px; }
+  .dc-cv .cv { padding-top: 28px; }
+  .cv b { font-size: 10px; line-height: 13px; }
+  .cv small { display: none; }
+}
+
+/* ───────── A · 푸터 하나로: 출처가 푸터 크레딧 맨 앞 칸으로 ───────── */
+.foot-yes { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ───────── B · 목록 끝 캡션: 윗줄 없이 더 보기 바로 밑 가운데 ───────── */
+.yes-note { align-self: center; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 0; margin-top: -24px; text-align: center; font: 500 12px/18px var(--font-sans); color: var(--ink2); }
+.yes-note > span { display: inline-flex; align-items: center; gap: 6px; }
+.yes-note > span + span::before { content: "·"; margin: 0 8px; color: var(--past); }
+/* 모바일: 점 대신 줄마다 하나씩 가운데로 쌓는다 */
+@container app (max-width: 767px) {
+  .yes-note { flex-direction: column; gap: 2px; margin-top: -14px; }
+  .yes-note > span + span::before { content: none; }
+}
+
+/* ───────── C · 목록 머리로: 탭 옆 출처 줄에 로고 ───────── */
+.dc-src { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- source: src/components/icon.tsx -->
+  <defs>
+    <symbol id="i-chevL" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  </defs>
+</svg>
+
+<div class="board">
+
+  <!-- ═══════════ 개요 ═══════════ -->
+  <section class="brief" data-doan-frame="brief" data-doan-title="개요 · 푸터 겹침 정리">
+    <h1>뭐 읽지? 맨 아래, 푸터가 두 번 보여요</h1>
+    <p class="lead">[더 보기] 아래에 <b>yes24 출처 줄</b>과 <b>사이트 푸터</b>가 <b>같은 모양</b>(얇은 회색 윗줄, 12px 회색 글씨, 왼쪽·오른쪽 끝 정렬)으로 약 84px 간격을 두고 연달아 나와요. 그래서 푸터가 두 겹으로 겹쳐 보여요. 출처 줄을 어디로 옮길지 세 가지로 그렸어요. 모두의 일지 맨 아래의 출처 줄도 같은 문제라 같은 방법으로 고쳐요.</p>
+    <div class="brief-cols">
+      <div>
+        <h3>왜 겹쳐 보이나</h3>
+        <ul>
+          <li><b>같은 모양 두 번.</b> <code>.yes-credit</code>와 <code>.foot-in</code>이 둘 다 1px 회색 윗줄 + 12px 회색 글씨 + 양끝 정렬이에요. 눈에는 '푸터 → 또 푸터'로 읽혀요.</li>
+          <li><b>칸이 둘로 갈린 이유가 안 보여요.</b> 출처는 본문(<code>main</code>) 안에, 푸터는 본문 밖에 있지만 보는 사람에게는 같은 층이에요.</li>
+          <li><b>안내 문장이 맨 끝에 있어요.</b> "표지를 누르면 yes24 상품 페이지가 열려요. 금액은 yes24 판매가예요."는 목록을 쓰기 <b>전에</b> 읽을 말인데, 20권을 다 본 뒤에야 나와요.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>세 시안</h3>
+        <ul class="pick">
+          <li><i>A</i><span><b>푸터 하나로</b><span class="rec">채택</span> — 출처를 사이트 푸터 크레딧 맨 앞 칸으로 넣고, 안내 문장은 제목 아래 설명으로 올려요. 줄이 하나만 남고, 본문은 [더 보기]로 끝나요. 푸터가 원래 '누가 만들었나'를 적는 곳이라 '도서 정보 제공'도 자연스럽게 들어가요.</span></li>
+          <li><i>B</i><span><b>목록 끝 캡션</b> — 출처 줄의 윗줄을 없애고 [더 보기] 바로 밑 가운데 작은 글씨로. 손대는 곳이 가장 적어요. 다만 회색 작은 글씨 덩어리는 여전히 두 개예요.</span></li>
+          <li><i>C</i><span><b>목록 머리로</b> — 출처를 탭 옆 출처 줄("yes24 종합 베스트셀러 · 1시간마다…")에 로고로 붙여요. 자료가 어디서 왔는지 목록 바로 위에서 보이고, 푸터는 모든 화면에서 똑같이 남아요.</span></li>
+        </ul>
+      </div>
+      <div>
+        <h3>코드에서 바뀌는 곳</h3>
+        <ul>
+          <li><b>A</b> (들어감): <code>site-footer.tsx</code>의 <code>yes24</code> 칸을 <code>app-shell.tsx</code>가 켜요. yes24 연결이 켜져 있고(<code>(app)/layout.tsx</code>가 알려 줌) 주소가 뭐 읽지?·모두의 일지일 때만. <code>&lt;Yes24Credit&gt;</code>와 <code>.yes-credit</code>는 지웠고, 안내 문장은 두 화면의 <code>.page-sub</code>로 올렸어요.</li>
+          <li><b>B</b>: <code>globals.css</code>의 <code>.yes-credit</code>만 고쳐요 (윗줄 없음, 가운데, 더 보기에 바짝). 화면 코드는 그대로.</li>
+          <li><b>C</b>: 뭐 읽지? <code>.dc-ctrl</code>의 출처 줄에 로고, 아래 <code>&lt;Yes24Credit&gt;</code> 빼기. 모두의 일지는 출처를 <code>.page-sub</code> 끝에 붙여요.</li>
+          <li><b>표지·로고는 자리만.</b> 실제로는 yes24 표지 이미지와 yes24 로고 이미지가 들어가요.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="legend-new"><span><i></i>분홍 바탕 = 이번 시안에서 옮기거나 새로 쓴 것. A는 코드에 들어감 (12/7), B·C는 코드에 없음</span><span><i class="dash"></i>빨간 점선 = 고치기 전 화면의 문제 표시 (디자인 아님)</span></p>
+    <p class="decided"><b>A로 정함 (12/7)</b> 출처는 푸터 크레딧 맨 앞으로, 안내 문장은 제목 아래로 들어갔어요. B·C는 시안 그대로 남겨 둔 것이고 코드에 없어요.</p>
+  </section>
+
+  <section class="grp" data-doan-id="g-now">
+    <div class="grp-top">
+      <span class="no">전</span>
+      <div><h2>고치기 전 · 출처 줄과 푸터가 연달아</h2><p class="route">/requests/discover · 자연과학 베스트셀러 16–20위 · 맨 아래 (모두의 일지도 같아요)</p></div>
+      <div class="notes"><div><b>① yes24 출처 줄</b>본문 안 맨 끝. 회색 윗줄 위에 '도서 정보 제공 YES24' | 안내 문장.</div><div><b>② 사이트 푸터</b>본문 밖. 회색 윗줄 위에 '시끌북적 · 사내 독서 동아리' | 크레딧.</div><div><b>같은 모양 두 번</b>두 윗줄 사이 약 84px. 모바일에서는 회색 글씨가 일곱 줄 넘게 쌓여요.</div></div>
+    </div>
+    <div class="frames">
+      <div class="fw">
+        <p class="cap">고치기 전 · 데스크톱 1280 <span>· 이서연 · 자연과학 · 남은 금액 30,000원 · ①과 ②가 같은 모양으로 연달아 나와요</span></p>
+        <div class="frame desk app-frame" data-doan-frame="now-desktop" data-doan-title="고치기 전 · 데스크톱" data-doan-implements="src/app/(app)/requests/discover/page.tsx">
+          <div class="shell">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#">홈</a><a class="nav" href="#" aria-current="page">구매 요청</a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                </nav>
+                <div class="who"><b>이서연</b>멤버</div>
+              </div>
+            </aside>
+            <div class="maincol">
+              <main>
+                <div class="page-head">
+                  <div>
+                    <a class="dc-back" href="#"><svg class="ic"><use href="#i-chevL"/></svg>책 요청</a>
+                    <h1 class="t-title">뭐 읽지?</h1>
+                    <p class="page-sub"><span>yes24 추천 목록에서 마음에 드는 책을 골라 바로 요청해요.</span></p>
+                  </div>
+                </div>
+                <div class="dc-budget">
+                  <div class="dc-bud-k"><span>12월 회차에 담을 수 있는 금액</span><b>30,000<small>원</small></b></div>
+                  <div class="dc-bud-g">
+                    <div class="gauge" role="meter" aria-valuenow="0" aria-valuemax="30000"><span class="g-used" style="width:0%"></span></div>
+                    <div class="legend"><span><i class="sw-used"></i>요청 0권 <b>0</b></span><span>남음 <b>30,000</b></span><span>한도 30,000</span></div>
+                  </div>
+                  <div class="dc-bud-d">요청 마감 <b>12/12(토)</b><span class="dday">D-5</span></div>
+                </div>
+                <section class="block" aria-label="추천 목록">
+                  <div class="dc-ctrl">
+                    <div class="seg" role="group" aria-label="추천 목록"><a href="#" aria-current="true">베스트셀러</a><a href="#">스테디셀러</a><a href="#">주목할 신간</a></div>
+                    <span class="hint">yes24 종합 베스트셀러 · 1시간마다 새로 받아요</span>
+                  </div>
+                  <nav class="dc-cats" aria-label="분야"><a href="#">소설·시·희곡</a><a href="#">에세이</a><a href="#">인문</a><a href="#">역사</a><a href="#">사회·정치</a><a href="#">경제·경영</a><a href="#">자기계발</a><a href="#" aria-current="true">자연과학</a><a href="#">IT·모바일</a><a href="#">예술</a></nav>
+                  <p class="fold-ph">1–15위 · 같은 모양 세 줄</p>
+                  <ol class="dc-grid">
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="마침내 특이점이 시작된다 yes24 상품 페이지"><span class="cv v1"><b>마침내 특이점이 시작된다</b><small>레이 커즈와일</small></span><span class="dc-rank">16</span></a>
+                      <h3 class="dc-t">마침내 특이점이 시작된다</h3>
+                      <p class="dc-a">레이 커즈와일 · 비즈니스북스</p>
+                      <p class="dc-p"><b>27,000원</b><s>30,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="착한 염증 나쁜 염증 yes24 상품 페이지"><span class="cv v4"><b>착한 염증 나쁜 염증</b><small>이승훈</small></span><span class="dc-rank">17</span></a>
+                      <h3 class="dc-t">착한 염증 나쁜 염증</h3>
+                      <p class="dc-a">이승훈 · 웅진지식하우스</p>
+                      <p class="dc-p"><b>18,900원</b><s>21,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="이토록 감정적인 존재들 yes24 상품 페이지"><span class="cv v3"><b>이토록 감정적인 존재들</b><small>프란스 드 발</small></span><span class="dc-rank">18</span></a>
+                      <h3 class="dc-t">이토록 감정적인 존재들</h3>
+                      <p class="dc-a">프란스 드 발 · 오아시스</p>
+                      <p class="dc-p"><b>22,320원</b><s>24,800</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="위험한 과학책 (10주년 기념판) yes24 상품 페이지"><span class="cv v6"><b>위험한 과학책 (10주년 기념판)</b><small>랜들 먼로</small></span><span class="dc-rank">19</span></a>
+                      <h3 class="dc-t">위험한 과학책 (10주년 기념판)</h3>
+                      <p class="dc-a">랜들 먼로 · 시공사</p>
+                      <p class="dc-p"><b>22,500원</b><s>25,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#" aria-label="살아 있다는 것은 무엇인가 yes24 상품 페이지"><span class="cv v2"><b>살아 있다는 것은 무엇인가</b><small>박문호</small></span><span class="dc-rank">20</span></a>
+                      <h3 class="dc-t">살아 있다는 것은 무엇인가</h3>
+                      <p class="dc-a">박문호 · 오아시스</p>
+                      <p class="dc-p"><b>38,700원</b><s>43,000</s></p>
+                      <div class="dc-acts"><p class="dc-over">한 권 한도 30,000원을 넘어요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+                    </li>
+                  </ol>
+                  <div class="dc-more"><a class="btn" href="#">더 보기 · 21–40위</a></div>
+                </section>
+                <div class="yes-credit anno" data-anno="① yes24 출처 줄" data-doan-id="now-desktop-credit">
+                  <span>도서 정보 제공 <span class="yes-logo">YES24</span></span>
+                  <span>표지를 누르면 yes24 상품 페이지가 열려요. 금액은 yes24 판매가예요.</span>
+                </div>
+              </main>
+              <footer class="foot" data-doan-id="now-desktop-footer">
+                <div class="foot-in anno" data-anno="② 사이트 푸터">
+                  <span><b>시끌북적</b> · 사내 독서 동아리</span>
+                  <span class="foot-line">
+                    <span>Design by <a href="#"><b>Doan</b></a></span>
+                    <span>Detail by <b>NKLee</b></span>
+                    <span>Made by <a href="#">hyeyeong.sung@day1company.co.kr</a></span>
+                    <span><a href="#">개인정보처리방침</a></span>
+                  </span>
+                </div>
+              </footer>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="fw m">
+        <p class="cap">고치기 전 · 모바일 390 <span>· 출처 두 줄 + 푸터 다섯 줄이 하단 탭 위에 쌓여요</span></p>
+        <div class="frame mob app-frame" data-doan-frame="now-mobile" data-doan-title="고치기 전 · 모바일" data-doan-implements="src/app/(app)/requests/discover/page.tsx">
+          <div class="shell">
+            <div class="maincol">
+              <header class="appbar"><a class="logo" href="#">시끌북적</a><div class="appbar-right"><span class="mono" aria-hidden="true">서</span></div></header>
+              <main>
+                <div class="page-head">
+                  <div>
+                    <a class="dc-back" href="#"><svg class="ic"><use href="#i-chevL"/></svg>책 요청</a>
+                    <h1 class="t-title">뭐 읽지?</h1>
+                    <p class="page-sub"><span>yes24 추천 목록에서 마음에 드는 책을 골라 바로 요청해요.</span></p>
+                  </div>
+                </div>
+                <div class="dc-budget">
+                  <div class="dc-bud-k"><span>12월 회차에 담을 수 있는 금액</span><b>30,000<small>원</small></b></div>
+                  <div class="dc-bud-g"><div class="gauge"><span class="g-used" style="width:0%"></span></div></div>
+                  <div class="dc-bud-d">요청 마감 <b>12/12(토)</b><span class="dday">D-5</span></div>
+                </div>
+                <section class="block" aria-label="추천 목록">
+                  <div class="dc-ctrl">
+                    <div class="seg" role="group" aria-label="추천 목록"><a href="#" aria-current="true">베스트셀러</a><a href="#">스테디셀러</a><a href="#">주목할 신간</a></div>
+                    <span class="hint">yes24 종합 베스트셀러 · 1시간마다 새로 받아요</span>
+                  </div>
+                  <nav class="dc-cats" aria-label="분야"><a href="#">경제·경영</a><a href="#">자기계발</a><a href="#" aria-current="true">자연과학</a><a href="#">IT·모바일</a><a href="#">예술</a></nav>
+                  <p class="fold-ph">1–17위</p>
+                  <ol class="dc-grid">
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="이토록 감정적인 존재들 yes24 상품 페이지"><span class="cv v3"><b>이토록 감정적인 존재들</b><small>프란스 드 발</small></span><span class="dc-rank">18</span></a>
+                      <h3 class="dc-t">이토록 감정적인 존재들</h3>
+                      <p class="dc-a">프란스 드 발 · 오아시스</p>
+                      <p class="dc-p"><b>22,320원</b><s>24,800</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="위험한 과학책 (10주년 기념판) yes24 상품 페이지"><span class="cv v6"><b>위험한 과학책 (10주년 기념판)</b><small>랜들 먼로</small></span><span class="dc-rank">19</span></a>
+                      <h3 class="dc-t">위험한 과학책 (10주년 기념판)</h3>
+                      <p class="dc-a">랜들 먼로 · 시공사</p>
+                      <p class="dc-p"><b>22,500원</b><s>25,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#" aria-label="살아 있다는 것은 무엇인가 yes24 상품 페이지"><span class="cv v2"><b>살아 있다는 것은 무엇인가</b><small>박문호</small></span><span class="dc-rank">20</span></a>
+                      <h3 class="dc-t">살아 있다는 것은 무엇인가</h3>
+                      <p class="dc-a">박문호 · 오아시스</p>
+                      <p class="dc-p"><b>38,700원</b><s>43,000</s></p>
+                      <div class="dc-acts"><p class="dc-over">한 권 한도 30,000원을 넘어요</p></div>
+                    </li>
+                  </ol>
+                  <div class="dc-more"><a class="btn" href="#">더 보기 · 21–40위</a></div>
+                </section>
+                <div class="yes-credit anno" data-anno="① yes24 출처 줄" data-doan-id="now-mobile-credit">
+                  <span>도서 정보 제공 <span class="yes-logo">YES24</span></span>
+                  <span>표지를 누르면 yes24 상품 페이지가 열려요. 금액은 yes24 판매가예요.</span>
+                </div>
+              </main>
+              <footer class="foot" data-doan-id="now-mobile-footer">
+                <div class="foot-in anno" data-anno="② 사이트 푸터">
+                  <span><b>시끌북적</b> · 사내 독서 동아리</span>
+                  <span class="foot-line">
+                    <span>Design by <a href="#"><b>Doan</b></a></span>
+                    <span>Detail by <b>NKLee</b></span>
+                    <span>Made by <a href="#">hyeyeong.sung@day1company.co.kr</a></span>
+                    <span><a href="#">개인정보처리방침</a></span>
+                  </span>
+                </div>
+              </footer>
+            </div>
+            <nav class="tabs" aria-label="하단 메뉴"><a href="#">홈</a><a href="#" aria-current="page">구매 요청</a><a href="#">일지</a><a href="#">내 기록</a></nav>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="grp" data-doan-id="g-a">
+    <div class="grp-top">
+      <span class="no">A</span>
+      <div><h2>푸터 하나로<span class="rec">채택</span></h2><p class="route">출처 → 푸터 크레딧 맨 앞 칸 · 안내 문장 → 제목 아래 설명 · 줄 하나</p></div>
+      <div class="notes"><div><b>줄이 하나</b>본문은 [더 보기]로 끝나고, 그 아래는 사이트 푸터뿐이에요.</div><div><b>출처도 크레딧</b>'도서 정보 제공 YES24 · Design by Doan · Detail by NKLee · Made by …' 한 줄. 데스크톱 1280에서 한 줄에 들어가요.</div><div><b>안내는 위로</b>표지를 누르는 법과 금액 기준을 목록을 보기 전에 읽어요.</div></div>
+    </div>
+    <div class="frames">
+      <div class="fw">
+        <p class="cap">A · 데스크톱 1280 <span class="nc in">채택 · 코드에 들어감</span> <span>· 아래 출처 줄 없앰 · 출처는 푸터 오른쪽 맨 앞 · 안내 문장은 제목 아래</span></p>
+        <div class="frame desk app-frame" data-doan-frame="a-desktop" data-doan-title="A 푸터 하나로 · 데스크톱" data-doan-implements="src/components/site-footer.tsx">
+          <div class="shell">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#">홈</a><a class="nav" href="#" aria-current="page">구매 요청</a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                </nav>
+                <div class="who"><b>이서연</b>멤버</div>
+              </div>
+            </aside>
+            <div class="maincol">
+              <main>
+                <div class="page-head">
+                  <div>
+                    <a class="dc-back" href="#"><svg class="ic"><use href="#i-chevL"/></svg>책 요청</a>
+                    <h1 class="t-title">뭐 읽지?</h1>
+                    <p class="page-sub"><span>yes24 추천 목록에서 마음에 드는 책을 골라 바로 요청해요.</span><span class="is-new" data-doan-id="a-desktop-help">표지를 누르면 yes24 상품 페이지가 열려요. 금액은 yes24 판매가예요.</span></p>
+                  </div>
+                </div>
+                <div class="dc-budget">
+                  <div class="dc-bud-k"><span>12월 회차에 담을 수 있는 금액</span><b>30,000<small>원</small></b></div>
+                  <div class="dc-bud-g">
+                    <div class="gauge" role="meter" aria-valuenow="0" aria-valuemax="30000"><span class="g-used" style="width:0%"></span></div>
+                    <div class="legend"><span><i class="sw-used"></i>요청 0권 <b>0</b></span><span>남음 <b>30,000</b></span><span>한도 30,000</span></div>
+                  </div>
+                  <div class="dc-bud-d">요청 마감 <b>12/12(토)</b><span class="dday">D-5</span></div>
+                </div>
+                <section class="block" aria-label="추천 목록">
+                  <div class="dc-ctrl">
+                    <div class="seg" role="group" aria-label="추천 목록"><a href="#" aria-current="true">베스트셀러</a><a href="#">스테디셀러</a><a href="#">주목할 신간</a></div>
+                    <span class="hint">yes24 종합 베스트셀러 · 1시간마다 새로 받아요</span>
+                  </div>
+                  <nav class="dc-cats" aria-label="분야"><a href="#">소설·시·희곡</a><a href="#">에세이</a><a href="#">인문</a><a href="#">역사</a><a href="#">사회·정치</a><a href="#">경제·경영</a><a href="#">자기계발</a><a href="#" aria-current="true">자연과학</a><a href="#">IT·모바일</a><a href="#">예술</a></nav>
+                  <p class="fold-ph">1–15위 · 같은 모양 세 줄</p>
+                  <ol class="dc-grid">
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="마침내 특이점이 시작된다 yes24 상품 페이지"><span class="cv v1"><b>마침내 특이점이 시작된다</b><small>레이 커즈와일</small></span><span class="dc-rank">16</span></a>
+                      <h3 class="dc-t">마침내 특이점이 시작된다</h3>
+                      <p class="dc-a">레이 커즈와일 · 비즈니스북스</p>
+                      <p class="dc-p"><b>27,000원</b><s>30,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="착한 염증 나쁜 염증 yes24 상품 페이지"><span class="cv v4"><b>착한 염증 나쁜 염증</b><small>이승훈</small></span><span class="dc-rank">17</span></a>
+                      <h3 class="dc-t">착한 염증 나쁜 염증</h3>
+                      <p class="dc-a">이승훈 · 웅진지식하우스</p>
+                      <p class="dc-p"><b>18,900원</b><s>21,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="이토록 감정적인 존재들 yes24 상품 페이지"><span class="cv v3"><b>이토록 감정적인 존재들</b><small>프란스 드 발</small></span><span class="dc-rank">18</span></a>
+                      <h3 class="dc-t">이토록 감정적인 존재들</h3>
+                      <p class="dc-a">프란스 드 발 · 오아시스</p>
+                      <p class="dc-p"><b>22,320원</b><s>24,800</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="위험한 과학책 (10주년 기념판) yes24 상품 페이지"><span class="cv v6"><b>위험한 과학책 (10주년 기념판)</b><small>랜들 먼로</small></span><span class="dc-rank">19</span></a>
+                      <h3 class="dc-t">위험한 과학책 (10주년 기념판)</h3>
+                      <p class="dc-a">랜들 먼로 · 시공사</p>
+                      <p class="dc-p"><b>22,500원</b><s>25,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#" aria-label="살아 있다는 것은 무엇인가 yes24 상품 페이지"><span class="cv v2"><b>살아 있다는 것은 무엇인가</b><small>박문호</small></span><span class="dc-rank">20</span></a>
+                      <h3 class="dc-t">살아 있다는 것은 무엇인가</h3>
+                      <p class="dc-a">박문호 · 오아시스</p>
+                      <p class="dc-p"><b>38,700원</b><s>43,000</s></p>
+                      <div class="dc-acts"><p class="dc-over">한 권 한도 30,000원을 넘어요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+                    </li>
+                  </ol>
+                  <div class="dc-more"><a class="btn" href="#">더 보기 · 21–40위</a></div>
+                </section>
+              </main>
+              <footer class="foot" data-doan-id="a-desktop-footer">
+                <div class="foot-in">
+                  <span><b>시끌북적</b> · 사내 독서 동아리</span>
+                  <span class="foot-line">
+                    <span class="foot-yes is-new" data-doan-id="a-desktop-yes">도서 정보 제공 <span class="yes-logo sm">YES24</span></span>
+                    <span>Design by <a href="#"><b>Doan</b></a></span>
+                    <span>Detail by <b>NKLee</b></span>
+                    <span>Made by <a href="#">hyeyeong.sung@day1company.co.kr</a></span>
+                    <span><a href="#">개인정보처리방침</a></span>
+                  </span>
+                </div>
+              </footer>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="fw m">
+        <p class="cap">A · 모바일 390 <span class="nc in">채택 · 코드에 들어감</span> <span>· 푸터 줄 쌓기에 출처 한 줄이 더해져요</span></p>
+        <div class="frame mob app-frame" data-doan-frame="a-mobile" data-doan-title="A 푸터 하나로 · 모바일" data-doan-implements="src/components/site-footer.tsx">
+          <div class="shell">
+            <div class="maincol">
+              <header class="appbar"><a class="logo" href="#">시끌북적</a><div class="appbar-right"><span class="mono" aria-hidden="true">서</span></div></header>
+              <main>
+                <div class="page-head">
+                  <div>
+                    <a class="dc-back" href="#"><svg class="ic"><use href="#i-chevL"/></svg>책 요청</a>
+                    <h1 class="t-title">뭐 읽지?</h1>
+                    <p class="page-sub"><span>yes24 추천 목록에서 마음에 드는 책을 골라 바로 요청해요.</span><span class="is-new" data-doan-id="a-mobile-help">표지를 누르면 yes24 상품 페이지가 열려요. 금액은 yes24 판매가예요.</span></p>
+                  </div>
+                </div>
+                <div class="dc-budget">
+                  <div class="dc-bud-k"><span>12월 회차에 담을 수 있는 금액</span><b>30,000<small>원</small></b></div>
+                  <div class="dc-bud-g"><div class="gauge"><span class="g-used" style="width:0%"></span></div></div>
+                  <div class="dc-bud-d">요청 마감 <b>12/12(토)</b><span class="dday">D-5</span></div>
+                </div>
+                <section class="block" aria-label="추천 목록">
+                  <div class="dc-ctrl">
+                    <div class="seg" role="group" aria-label="추천 목록"><a href="#" aria-current="true">베스트셀러</a><a href="#">스테디셀러</a><a href="#">주목할 신간</a></div>
+                    <span class="hint">yes24 종합 베스트셀러 · 1시간마다 새로 받아요</span>
+                  </div>
+                  <nav class="dc-cats" aria-label="분야"><a href="#">경제·경영</a><a href="#">자기계발</a><a href="#" aria-current="true">자연과학</a><a href="#">IT·모바일</a><a href="#">예술</a></nav>
+                  <p class="fold-ph">1–17위</p>
+                  <ol class="dc-grid">
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="이토록 감정적인 존재들 yes24 상품 페이지"><span class="cv v3"><b>이토록 감정적인 존재들</b><small>프란스 드 발</small></span><span class="dc-rank">18</span></a>
+                      <h3 class="dc-t">이토록 감정적인 존재들</h3>
+                      <p class="dc-a">프란스 드 발 · 오아시스</p>
+                      <p class="dc-p"><b>22,320원</b><s>24,800</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="위험한 과학책 (10주년 기념판) yes24 상품 페이지"><span class="cv v6"><b>위험한 과학책 (10주년 기념판)</b><small>랜들 먼로</small></span><span class="dc-rank">19</span></a>
+                      <h3 class="dc-t">위험한 과학책 (10주년 기념판)</h3>
+                      <p class="dc-a">랜들 먼로 · 시공사</p>
+                      <p class="dc-p"><b>22,500원</b><s>25,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#" aria-label="살아 있다는 것은 무엇인가 yes24 상품 페이지"><span class="cv v2"><b>살아 있다는 것은 무엇인가</b><small>박문호</small></span><span class="dc-rank">20</span></a>
+                      <h3 class="dc-t">살아 있다는 것은 무엇인가</h3>
+                      <p class="dc-a">박문호 · 오아시스</p>
+                      <p class="dc-p"><b>38,700원</b><s>43,000</s></p>
+                      <div class="dc-acts"><p class="dc-over">한 권 한도 30,000원을 넘어요</p></div>
+                    </li>
+                  </ol>
+                  <div class="dc-more"><a class="btn" href="#">더 보기 · 21–40위</a></div>
+                </section>
+              </main>
+              <footer class="foot" data-doan-id="a-mobile-footer">
+                <div class="foot-in">
+                  <span><b>시끌북적</b> · 사내 독서 동아리</span>
+                  <span class="foot-line">
+                    <span class="foot-yes is-new" data-doan-id="a-mobile-yes">도서 정보 제공 <span class="yes-logo sm">YES24</span></span>
+                    <span>Design by <a href="#"><b>Doan</b></a></span>
+                    <span>Detail by <b>NKLee</b></span>
+                    <span>Made by <a href="#">hyeyeong.sung@day1company.co.kr</a></span>
+                    <span><a href="#">개인정보처리방침</a></span>
+                  </span>
+                </div>
+              </footer>
+            </div>
+            <nav class="tabs" aria-label="하단 메뉴"><a href="#">홈</a><a href="#" aria-current="page">구매 요청</a><a href="#">일지</a><a href="#">내 기록</a></nav>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="grp" data-doan-id="g-b">
+    <div class="grp-top">
+      <span class="no">B</span>
+      <div><h2>목록 끝 캡션</h2><p class="route">출처 줄의 윗줄 없앰 · [더 보기] 바로 밑 가운데 · 푸터는 그대로</p></div>
+      <div class="notes"><div><b>가장 작은 변경</b>CSS 몇 줄. 화면 코드는 그대로예요.</div><div><b>목록에 붙은 각주</b>가운데 정렬 + [더 보기]에 16px로 붙어서 목록의 끝맺음으로 읽혀요.</div><div><b>남는 아쉬움</b>회색 작은 글씨 덩어리는 여전히 둘이고, 안내 문장도 여전히 맨 끝이에요.</div></div>
+    </div>
+    <div class="frames">
+      <div class="fw">
+        <p class="cap">B · 데스크톱 1280 <span class="nc">코드에 없음</span> <span>· 출처 캡션은 윗줄 없이 가운데 · 푸터는 지금 그대로</span></p>
+        <div class="frame desk app-frame" data-doan-frame="b-desktop" data-doan-title="B 목록 끝 캡션 · 데스크톱" data-doan-implements="src/app/(app)/requests/discover/page.tsx">
+          <div class="shell">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#">홈</a><a class="nav" href="#" aria-current="page">구매 요청</a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                </nav>
+                <div class="who"><b>이서연</b>멤버</div>
+              </div>
+            </aside>
+            <div class="maincol">
+              <main>
+                <div class="page-head">
+                  <div>
+                    <a class="dc-back" href="#"><svg class="ic"><use href="#i-chevL"/></svg>책 요청</a>
+                    <h1 class="t-title">뭐 읽지?</h1>
+                    <p class="page-sub"><span>yes24 추천 목록에서 마음에 드는 책을 골라 바로 요청해요.</span></p>
+                  </div>
+                </div>
+                <div class="dc-budget">
+                  <div class="dc-bud-k"><span>12월 회차에 담을 수 있는 금액</span><b>30,000<small>원</small></b></div>
+                  <div class="dc-bud-g">
+                    <div class="gauge" role="meter" aria-valuenow="0" aria-valuemax="30000"><span class="g-used" style="width:0%"></span></div>
+                    <div class="legend"><span><i class="sw-used"></i>요청 0권 <b>0</b></span><span>남음 <b>30,000</b></span><span>한도 30,000</span></div>
+                  </div>
+                  <div class="dc-bud-d">요청 마감 <b>12/12(토)</b><span class="dday">D-5</span></div>
+                </div>
+                <section class="block" aria-label="추천 목록">
+                  <div class="dc-ctrl">
+                    <div class="seg" role="group" aria-label="추천 목록"><a href="#" aria-current="true">베스트셀러</a><a href="#">스테디셀러</a><a href="#">주목할 신간</a></div>
+                    <span class="hint">yes24 종합 베스트셀러 · 1시간마다 새로 받아요</span>
+                  </div>
+                  <nav class="dc-cats" aria-label="분야"><a href="#">소설·시·희곡</a><a href="#">에세이</a><a href="#">인문</a><a href="#">역사</a><a href="#">사회·정치</a><a href="#">경제·경영</a><a href="#">자기계발</a><a href="#" aria-current="true">자연과학</a><a href="#">IT·모바일</a><a href="#">예술</a></nav>
+                  <p class="fold-ph">1–15위 · 같은 모양 세 줄</p>
+                  <ol class="dc-grid">
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="마침내 특이점이 시작된다 yes24 상품 페이지"><span class="cv v1"><b>마침내 특이점이 시작된다</b><small>레이 커즈와일</small></span><span class="dc-rank">16</span></a>
+                      <h3 class="dc-t">마침내 특이점이 시작된다</h3>
+                      <p class="dc-a">레이 커즈와일 · 비즈니스북스</p>
+                      <p class="dc-p"><b>27,000원</b><s>30,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="착한 염증 나쁜 염증 yes24 상품 페이지"><span class="cv v4"><b>착한 염증 나쁜 염증</b><small>이승훈</small></span><span class="dc-rank">17</span></a>
+                      <h3 class="dc-t">착한 염증 나쁜 염증</h3>
+                      <p class="dc-a">이승훈 · 웅진지식하우스</p>
+                      <p class="dc-p"><b>18,900원</b><s>21,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="이토록 감정적인 존재들 yes24 상품 페이지"><span class="cv v3"><b>이토록 감정적인 존재들</b><small>프란스 드 발</small></span><span class="dc-rank">18</span></a>
+                      <h3 class="dc-t">이토록 감정적인 존재들</h3>
+                      <p class="dc-a">프란스 드 발 · 오아시스</p>
+                      <p class="dc-p"><b>22,320원</b><s>24,800</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="위험한 과학책 (10주년 기념판) yes24 상품 페이지"><span class="cv v6"><b>위험한 과학책 (10주년 기념판)</b><small>랜들 먼로</small></span><span class="dc-rank">19</span></a>
+                      <h3 class="dc-t">위험한 과학책 (10주년 기념판)</h3>
+                      <p class="dc-a">랜들 먼로 · 시공사</p>
+                      <p class="dc-p"><b>22,500원</b><s>25,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#" aria-label="살아 있다는 것은 무엇인가 yes24 상품 페이지"><span class="cv v2"><b>살아 있다는 것은 무엇인가</b><small>박문호</small></span><span class="dc-rank">20</span></a>
+                      <h3 class="dc-t">살아 있다는 것은 무엇인가</h3>
+                      <p class="dc-a">박문호 · 오아시스</p>
+                      <p class="dc-p"><b>38,700원</b><s>43,000</s></p>
+                      <div class="dc-acts"><p class="dc-over">한 권 한도 30,000원을 넘어요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+                    </li>
+                  </ol>
+                  <div class="dc-more"><a class="btn" href="#">더 보기 · 21–40위</a></div>
+                </section>
+                <p class="yes-note is-new" data-doan-id="b-desktop-credit"><span>도서 정보 제공 <span class="yes-logo sm">YES24</span></span><span>표지를 누르면 yes24 상품 페이지가 열려요</span><span>금액은 yes24 판매가예요</span></p>
+              </main>
+              <footer class="foot" data-doan-id="b-desktop-footer">
+                <div class="foot-in">
+                  <span><b>시끌북적</b> · 사내 독서 동아리</span>
+                  <span class="foot-line">
+                    <span>Design by <a href="#"><b>Doan</b></a></span>
+                    <span>Detail by <b>NKLee</b></span>
+                    <span>Made by <a href="#">hyeyeong.sung@day1company.co.kr</a></span>
+                    <span><a href="#">개인정보처리방침</a></span>
+                  </span>
+                </div>
+              </footer>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="fw m">
+        <p class="cap">B · 모바일 390 <span class="nc">코드에 없음</span> <span>· 캡션이 두 줄로 접혀요</span></p>
+        <div class="frame mob app-frame" data-doan-frame="b-mobile" data-doan-title="B 목록 끝 캡션 · 모바일" data-doan-implements="src/app/(app)/requests/discover/page.tsx">
+          <div class="shell">
+            <div class="maincol">
+              <header class="appbar"><a class="logo" href="#">시끌북적</a><div class="appbar-right"><span class="mono" aria-hidden="true">서</span></div></header>
+              <main>
+                <div class="page-head">
+                  <div>
+                    <a class="dc-back" href="#"><svg class="ic"><use href="#i-chevL"/></svg>책 요청</a>
+                    <h1 class="t-title">뭐 읽지?</h1>
+                    <p class="page-sub"><span>yes24 추천 목록에서 마음에 드는 책을 골라 바로 요청해요.</span></p>
+                  </div>
+                </div>
+                <div class="dc-budget">
+                  <div class="dc-bud-k"><span>12월 회차에 담을 수 있는 금액</span><b>30,000<small>원</small></b></div>
+                  <div class="dc-bud-g"><div class="gauge"><span class="g-used" style="width:0%"></span></div></div>
+                  <div class="dc-bud-d">요청 마감 <b>12/12(토)</b><span class="dday">D-5</span></div>
+                </div>
+                <section class="block" aria-label="추천 목록">
+                  <div class="dc-ctrl">
+                    <div class="seg" role="group" aria-label="추천 목록"><a href="#" aria-current="true">베스트셀러</a><a href="#">스테디셀러</a><a href="#">주목할 신간</a></div>
+                    <span class="hint">yes24 종합 베스트셀러 · 1시간마다 새로 받아요</span>
+                  </div>
+                  <nav class="dc-cats" aria-label="분야"><a href="#">경제·경영</a><a href="#">자기계발</a><a href="#" aria-current="true">자연과학</a><a href="#">IT·모바일</a><a href="#">예술</a></nav>
+                  <p class="fold-ph">1–17위</p>
+                  <ol class="dc-grid">
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="이토록 감정적인 존재들 yes24 상품 페이지"><span class="cv v3"><b>이토록 감정적인 존재들</b><small>프란스 드 발</small></span><span class="dc-rank">18</span></a>
+                      <h3 class="dc-t">이토록 감정적인 존재들</h3>
+                      <p class="dc-a">프란스 드 발 · 오아시스</p>
+                      <p class="dc-p"><b>22,320원</b><s>24,800</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="위험한 과학책 (10주년 기념판) yes24 상품 페이지"><span class="cv v6"><b>위험한 과학책 (10주년 기념판)</b><small>랜들 먼로</small></span><span class="dc-rank">19</span></a>
+                      <h3 class="dc-t">위험한 과학책 (10주년 기념판)</h3>
+                      <p class="dc-a">랜들 먼로 · 시공사</p>
+                      <p class="dc-p"><b>22,500원</b><s>25,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#" aria-label="살아 있다는 것은 무엇인가 yes24 상품 페이지"><span class="cv v2"><b>살아 있다는 것은 무엇인가</b><small>박문호</small></span><span class="dc-rank">20</span></a>
+                      <h3 class="dc-t">살아 있다는 것은 무엇인가</h3>
+                      <p class="dc-a">박문호 · 오아시스</p>
+                      <p class="dc-p"><b>38,700원</b><s>43,000</s></p>
+                      <div class="dc-acts"><p class="dc-over">한 권 한도 30,000원을 넘어요</p></div>
+                    </li>
+                  </ol>
+                  <div class="dc-more"><a class="btn" href="#">더 보기 · 21–40위</a></div>
+                </section>
+                <p class="yes-note is-new" data-doan-id="b-mobile-credit"><span>도서 정보 제공 <span class="yes-logo sm">YES24</span></span><span>표지를 누르면 yes24 상품 페이지가 열려요</span><span>금액은 yes24 판매가예요</span></p>
+              </main>
+              <footer class="foot" data-doan-id="b-mobile-footer">
+                <div class="foot-in">
+                  <span><b>시끌북적</b> · 사내 독서 동아리</span>
+                  <span class="foot-line">
+                    <span>Design by <a href="#"><b>Doan</b></a></span>
+                    <span>Detail by <b>NKLee</b></span>
+                    <span>Made by <a href="#">hyeyeong.sung@day1company.co.kr</a></span>
+                    <span><a href="#">개인정보처리방침</a></span>
+                  </span>
+                </div>
+              </footer>
+            </div>
+            <nav class="tabs" aria-label="하단 메뉴"><a href="#">홈</a><a href="#" aria-current="page">구매 요청</a><a href="#">일지</a><a href="#">내 기록</a></nav>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="grp" data-doan-id="g-c">
+    <div class="grp-top">
+      <span class="no">C</span>
+      <div><h2>목록 머리로</h2><p class="route">출처 → 탭 옆 출처 줄에 로고 · 안내 문장 → 제목 아래 설명 · 푸터는 모든 화면 똑같이</p></div>
+      <div class="notes"><div><b>자료 바로 옆에 출처</b>'도서 정보 제공 YES24 · 종합 베스트셀러 · 1시간마다…' — 목록이 어디서 왔는지 스크롤 없이 보여요.</div><div><b>푸터는 안 건드려요</b>푸터가 화면마다 달라지지 않아요.</div><div><b>모두의 일지</b>목록 머리가 없어서 출처를 제목 아래 설명 끝에 붙여요 (그림 없음).</div></div>
+    </div>
+    <div class="frames">
+      <div class="fw">
+        <p class="cap">C · 데스크톱 1280 <span class="nc">코드에 없음</span> <span>· 아래 출처 줄 없앰 · 출처는 탭 오른쪽 · 안내 문장은 제목 아래</span></p>
+        <div class="frame desk app-frame" data-doan-frame="c-desktop" data-doan-title="C 목록 머리로 · 데스크톱" data-doan-implements="src/app/(app)/requests/discover/page.tsx">
+          <div class="shell">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#">홈</a><a class="nav" href="#" aria-current="page">구매 요청</a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                </nav>
+                <div class="who"><b>이서연</b>멤버</div>
+              </div>
+            </aside>
+            <div class="maincol">
+              <main>
+                <div class="page-head">
+                  <div>
+                    <a class="dc-back" href="#"><svg class="ic"><use href="#i-chevL"/></svg>책 요청</a>
+                    <h1 class="t-title">뭐 읽지?</h1>
+                    <p class="page-sub"><span>yes24 추천 목록에서 마음에 드는 책을 골라 바로 요청해요.</span><span class="is-new" data-doan-id="c-desktop-help">표지를 누르면 yes24 상품 페이지가 열려요. 금액은 yes24 판매가예요.</span></p>
+                  </div>
+                </div>
+                <div class="dc-budget">
+                  <div class="dc-bud-k"><span>12월 회차에 담을 수 있는 금액</span><b>30,000<small>원</small></b></div>
+                  <div class="dc-bud-g">
+                    <div class="gauge" role="meter" aria-valuenow="0" aria-valuemax="30000"><span class="g-used" style="width:0%"></span></div>
+                    <div class="legend"><span><i class="sw-used"></i>요청 0권 <b>0</b></span><span>남음 <b>30,000</b></span><span>한도 30,000</span></div>
+                  </div>
+                  <div class="dc-bud-d">요청 마감 <b>12/12(토)</b><span class="dday">D-5</span></div>
+                </div>
+                <section class="block" aria-label="추천 목록">
+                  <div class="dc-ctrl">
+                    <div class="seg" role="group" aria-label="추천 목록"><a href="#" aria-current="true">베스트셀러</a><a href="#">스테디셀러</a><a href="#">주목할 신간</a></div>
+                    <span class="hint dc-src is-new" data-doan-id="c-desktop-src">도서 정보 제공 <span class="yes-logo sm">YES24</span> · 종합 베스트셀러 · 1시간마다 새로 받아요</span>
+                  </div>
+                  <nav class="dc-cats" aria-label="분야"><a href="#">소설·시·희곡</a><a href="#">에세이</a><a href="#">인문</a><a href="#">역사</a><a href="#">사회·정치</a><a href="#">경제·경영</a><a href="#">자기계발</a><a href="#" aria-current="true">자연과학</a><a href="#">IT·모바일</a><a href="#">예술</a></nav>
+                  <p class="fold-ph">1–15위 · 같은 모양 세 줄</p>
+                  <ol class="dc-grid">
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="마침내 특이점이 시작된다 yes24 상품 페이지"><span class="cv v1"><b>마침내 특이점이 시작된다</b><small>레이 커즈와일</small></span><span class="dc-rank">16</span></a>
+                      <h3 class="dc-t">마침내 특이점이 시작된다</h3>
+                      <p class="dc-a">레이 커즈와일 · 비즈니스북스</p>
+                      <p class="dc-p"><b>27,000원</b><s>30,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="착한 염증 나쁜 염증 yes24 상품 페이지"><span class="cv v4"><b>착한 염증 나쁜 염증</b><small>이승훈</small></span><span class="dc-rank">17</span></a>
+                      <h3 class="dc-t">착한 염증 나쁜 염증</h3>
+                      <p class="dc-a">이승훈 · 웅진지식하우스</p>
+                      <p class="dc-p"><b>18,900원</b><s>21,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="이토록 감정적인 존재들 yes24 상품 페이지"><span class="cv v3"><b>이토록 감정적인 존재들</b><small>프란스 드 발</small></span><span class="dc-rank">18</span></a>
+                      <h3 class="dc-t">이토록 감정적인 존재들</h3>
+                      <p class="dc-a">프란스 드 발 · 오아시스</p>
+                      <p class="dc-p"><b>22,320원</b><s>24,800</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="위험한 과학책 (10주년 기념판) yes24 상품 페이지"><span class="cv v6"><b>위험한 과학책 (10주년 기념판)</b><small>랜들 먼로</small></span><span class="dc-rank">19</span></a>
+                      <h3 class="dc-t">위험한 과학책 (10주년 기념판)</h3>
+                      <p class="dc-a">랜들 먼로 · 시공사</p>
+                      <p class="dc-p"><b>22,500원</b><s>25,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#" aria-label="살아 있다는 것은 무엇인가 yes24 상품 페이지"><span class="cv v2"><b>살아 있다는 것은 무엇인가</b><small>박문호</small></span><span class="dc-rank">20</span></a>
+                      <h3 class="dc-t">살아 있다는 것은 무엇인가</h3>
+                      <p class="dc-a">박문호 · 오아시스</p>
+                      <p class="dc-p"><b>38,700원</b><s>43,000</s></p>
+                      <div class="dc-acts"><p class="dc-over">한 권 한도 30,000원을 넘어요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+                    </li>
+                  </ol>
+                  <div class="dc-more"><a class="btn" href="#">더 보기 · 21–40위</a></div>
+                </section>
+              </main>
+              <footer class="foot" data-doan-id="c-desktop-footer">
+                <div class="foot-in">
+                  <span><b>시끌북적</b> · 사내 독서 동아리</span>
+                  <span class="foot-line">
+                    <span>Design by <a href="#"><b>Doan</b></a></span>
+                    <span>Detail by <b>NKLee</b></span>
+                    <span>Made by <a href="#">hyeyeong.sung@day1company.co.kr</a></span>
+                    <span><a href="#">개인정보처리방침</a></span>
+                  </span>
+                </div>
+              </footer>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="fw m">
+        <p class="cap">C · 모바일 390 <span class="nc">코드에 없음</span> <span>· 출처 줄은 탭 아래로 접혀요</span></p>
+        <div class="frame mob app-frame" data-doan-frame="c-mobile" data-doan-title="C 목록 머리로 · 모바일" data-doan-implements="src/app/(app)/requests/discover/page.tsx">
+          <div class="shell">
+            <div class="maincol">
+              <header class="appbar"><a class="logo" href="#">시끌북적</a><div class="appbar-right"><span class="mono" aria-hidden="true">서</span></div></header>
+              <main>
+                <div class="page-head">
+                  <div>
+                    <a class="dc-back" href="#"><svg class="ic"><use href="#i-chevL"/></svg>책 요청</a>
+                    <h1 class="t-title">뭐 읽지?</h1>
+                    <p class="page-sub"><span>yes24 추천 목록에서 마음에 드는 책을 골라 바로 요청해요.</span><span class="is-new" data-doan-id="c-mobile-help">표지를 누르면 yes24 상품 페이지가 열려요. 금액은 yes24 판매가예요.</span></p>
+                  </div>
+                </div>
+                <div class="dc-budget">
+                  <div class="dc-bud-k"><span>12월 회차에 담을 수 있는 금액</span><b>30,000<small>원</small></b></div>
+                  <div class="dc-bud-g"><div class="gauge"><span class="g-used" style="width:0%"></span></div></div>
+                  <div class="dc-bud-d">요청 마감 <b>12/12(토)</b><span class="dday">D-5</span></div>
+                </div>
+                <section class="block" aria-label="추천 목록">
+                  <div class="dc-ctrl">
+                    <div class="seg" role="group" aria-label="추천 목록"><a href="#" aria-current="true">베스트셀러</a><a href="#">스테디셀러</a><a href="#">주목할 신간</a></div>
+                    <span class="hint dc-src is-new" data-doan-id="c-mobile-src">도서 정보 제공 <span class="yes-logo sm">YES24</span> · 종합 베스트셀러 · 1시간마다 새로 받아요</span>
+                  </div>
+                  <nav class="dc-cats" aria-label="분야"><a href="#">경제·경영</a><a href="#">자기계발</a><a href="#" aria-current="true">자연과학</a><a href="#">IT·모바일</a><a href="#">예술</a></nav>
+                  <p class="fold-ph">1–17위</p>
+                  <ol class="dc-grid">
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="이토록 감정적인 존재들 yes24 상품 페이지"><span class="cv v3"><b>이토록 감정적인 존재들</b><small>프란스 드 발</small></span><span class="dc-rank">18</span></a>
+                      <h3 class="dc-t">이토록 감정적인 존재들</h3>
+                      <p class="dc-a">프란스 드 발 · 오아시스</p>
+                      <p class="dc-p"><b>22,320원</b><s>24,800</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#" aria-label="위험한 과학책 (10주년 기념판) yes24 상품 페이지"><span class="cv v6"><b>위험한 과학책 (10주년 기념판)</b><small>랜들 먼로</small></span><span class="dc-rank">19</span></a>
+                      <h3 class="dc-t">위험한 과학책 (10주년 기념판)</h3>
+                      <p class="dc-a">랜들 먼로 · 시공사</p>
+                      <p class="dc-p"><b>22,500원</b><s>25,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#" aria-label="살아 있다는 것은 무엇인가 yes24 상품 페이지"><span class="cv v2"><b>살아 있다는 것은 무엇인가</b><small>박문호</small></span><span class="dc-rank">20</span></a>
+                      <h3 class="dc-t">살아 있다는 것은 무엇인가</h3>
+                      <p class="dc-a">박문호 · 오아시스</p>
+                      <p class="dc-p"><b>38,700원</b><s>43,000</s></p>
+                      <div class="dc-acts"><p class="dc-over">한 권 한도 30,000원을 넘어요</p></div>
+                    </li>
+                  </ol>
+                  <div class="dc-more"><a class="btn" href="#">더 보기 · 21–40위</a></div>
+                </section>
+              </main>
+              <footer class="foot" data-doan-id="c-mobile-footer">
+                <div class="foot-in">
+                  <span><b>시끌북적</b> · 사내 독서 동아리</span>
+                  <span class="foot-line">
+                    <span>Design by <a href="#"><b>Doan</b></a></span>
+                    <span>Detail by <b>NKLee</b></span>
+                    <span>Made by <a href="#">hyeyeong.sung@day1company.co.kr</a></span>
+                    <span><a href="#">개인정보처리방침</a></span>
+                  </span>
+                </div>
+              </footer>
+            </div>
+            <nav class="tabs" aria-label="하단 메뉴"><a href="#">홈</a><a href="#" aria-current="page">구매 요청</a><a href="#">일지</a><a href="#">내 기록</a></nav>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>
