@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buyLink } from "@/lib/books/parse-store-url";
-import { cardState, coverAt, isListable, priceNote, shortAuthor, statusWarning, toYes24Book } from "@/lib/books/yes24-book";
+import { cardState, coverAt, isListable, normalizeSearchQuery, priceNote, shortAuthor, statusWarning, toYes24Book } from "@/lib/books/yes24-book";
 
 // yes24 Open API 실제 응답(2026-12-07, 베스트셀러 소설/시/희곡)에서 가져온 항목
 const raw = {
@@ -15,7 +15,16 @@ describe("toYes24Book", () => {
       itemId: 197068949, title: "가호", author: "무라카미 하루키 저/홍은주 역", publisher: "문학동네", isbn: "9791141691370",
       listPrice: 18500, price: 16650, status: "판매중", adult: false,
       cover: "https://image.yes24.com/goods/197068949/L", link: "https://www.yes24.com/product/goods/197068949",
+      year: "2026", category: null,
     });
+  });
+
+  it("상품 검색 응답의 분야(goodsSortNm)는 국내도서 바로 아래 이름만, 판매가는 소수점이 와도 숫자로", () => {
+    // 상품 검색(goods/itemList) 실제 응답(2026-12-07) 모양
+    expect(toYes24Book({ ...raw, goodsSortNm: "국내도서-소설/시/희곡", salePrice: 13500.0 })).toMatchObject({ category: "소설/시/희곡", price: 13500 });
+    expect(toYes24Book({ ...raw, goodsSortNm: "국내도서-IT 모바일-컴퓨터수험서" }).category).toBe("IT 모바일");
+    expect(toYes24Book({ ...raw, goodsSortNm: "" }).category).toBeNull();
+    expect(toYes24Book({ ...raw, publishDate: null }).year).toBeNull();
   });
 
   it("ISBN 체크섬이 틀리면 null, 링크가 없으면 상품번호로 만든다", () => {
@@ -75,9 +84,35 @@ describe("cardState (뭐 읽지? 카드)", () => {
     expect(cardState({ isbn: "9788936434120", price: 13500 }, base)).toEqual({ kind: "mine" });
     expect(cardState({ isbn: "9788936434120", price: 13500 }, { ...base, canRequest: false })).toEqual({ kind: "mine" });
   });
+  it("검색 결과에서 운영진이 고른 분야 밖이면 잠그고, 분야를 모르거나 추천 목록이면 막지 않는다", () => {
+    const allowed = { ...base, allowedCategories: new Set(["소설/시/희곡", "에세이"]) };
+    expect(cardState({ isbn: null, price: 1000, category: "IT 모바일" }, allowed)).toEqual({ kind: "off_category", category: "IT 모바일" });
+    expect(cardState({ isbn: null, price: 1000, category: "에세이" }, allowed)).toEqual({ kind: "ok" });
+    expect(cardState({ isbn: null, price: 1000, category: null }, allowed)).toEqual({ kind: "ok" });
+    expect(cardState({ isbn: null, price: 1000, category: "IT 모바일" }, base)).toEqual({ kind: "ok" });
+    expect(cardState({ isbn: "9788936434120", price: 1000, category: "IT 모바일" }, allowed)).toEqual({ kind: "mine" });
+  });
   it("요청 받는 회차가 없거나, 참가자가 아니거나 보기 전용이면 잠근다", () => {
     expect(cardState({ isbn: null, price: 1000 }, { ...base, cycle: null })).toEqual({ kind: "no_cycle" });
     expect(cardState({ isbn: null, price: 1000 }, { ...base, canRequest: false })).toEqual({ kind: "locked" });
+  });
+});
+
+describe("normalizeSearchQuery (뭐 읽지? 검색어)", () => {
+  it.each([
+    ["  한강  ", "한강"],
+    ["클레어   키건", "클레어 키건"],
+    ["흰", "흰"],
+    ["   ", ""],
+    [null, ""],
+    ["978-89-364-3412-0", "9788936434120"],
+    ["89 364 3412 x", "893643412X"],
+    ["2024 노벨문학상", "2024 노벨문학상"],
+  ])("%s → %s", (input, out) => {
+    expect(normalizeSearchQuery(input)).toBe(out);
+  });
+  it("100자까지만", () => {
+    expect(normalizeSearchQuery("가".repeat(150))).toHaveLength(100);
   });
 });
 

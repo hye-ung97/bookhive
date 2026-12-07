@@ -1097,7 +1097,23 @@ html:has(> body > .login), body:has(> .login) { height: 100%; }
 .dc-more { display: flex; justify-content: center; }
 .dc-fail { display: grid; justify-items: center; gap: 6px; padding: 36px 16px; border-bottom: 1px solid var(--rule); text-align: center; font: 400 13px/20px var(--font-sans); color: var(--ink2); }
 .dc-fail strong { font: 700 16px/24px var(--font-sans); color: var(--ink); }
+.dc-fail .acts { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 16px; margin-top: 6px; }
+/* 검색: 칸 + [찾기]. 찾으면 탭·분야 칩 자리에 결과 머리(검색어 · 권수 · 정렬 · 추천 목록으로) */
+.sx { display: flex; gap: 8px; }
+.sx-box { position: relative; flex: 1; min-width: 0; }
+.sx-box > .ic { position: absolute; top: 13px; left: 14px; width: 18px; height: 18px; color: var(--ink2); pointer-events: none; }
+.sx-box .input { padding-left: 42px; padding-right: 44px; }
+.sx-box .input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.sx-box .icon-btn { position: absolute; top: 4px; right: 4px; }
+.sx > .btn { flex: none; height: 44px; }
+.sx > .btn .ic { display: none; }
+.sr-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+.sr-head h2 { overflow-wrap: anywhere; }
+.sr-head h2 small { margin-left: 8px; font: 600 14px/20px var(--font-sans); color: var(--ink2); font-variant-numeric: tabular-nums; }
+.sr-head .hint { margin-top: 2px; }
+.sr-tools { display: flex; align-items: center; gap: 16px; }
 .dc-fail .btn { margin-top: 6px; }
+.dc-fail .acts .btn { margin-top: 0; }
 /* 요청 확인창: 표지·제목 | 회차·금액·남는 금액 */
 .cf-book { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 14px; }
 .cf-book .t { display: block; font: 800 17px/24px var(--font-sans); overflow-wrap: anywhere; }
@@ -1151,6 +1167,12 @@ html:has(> body > .login), body:has(> .login) { height: 100%; }
   .dc-rank { min-width: 22px; height: 22px; padding: 0 4px; font-size: 12px; }
   .dc-acts { margin-top: 6px; padding-top: 0; }
   .dc-more .btn { width: 100%; }
+  /* 검색: [찾기]는 돋보기 버튼만 (글자는 화면 낭독기용), 정렬·[추천 목록으로]는 한 줄에 */
+  .sx > .btn { width: 44px; padding: 0; }
+  .sx > .btn .ic { display: block; }
+  .sx-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .sr-head { align-items: flex-start; padding-bottom: 10px; }
+  .sr-tools { width: 100%; justify-content: space-between; }
   .jr.has-cv { grid-template-columns: 48px minmax(0, 1fr); column-gap: 12px; }
   .jr-cv { width: 48px; }
   .jr.has-cv .jr-head { flex-direction: column; gap: 2px; }

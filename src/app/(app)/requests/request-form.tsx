@@ -167,7 +167,8 @@ export function RequestForm({ cycles, initialCycleKey, editing, discover = false
             <div id="url-msg" aria-live="polite">
               {lookup === "idle" && (
                 <p className="hint">
-                  링크를 붙여넣으면 서점·제목·금액을 자동으로 채워요.{discover && " 링크가 없으면 위 [뭐 읽지?]에서 골라도 돼요."}
+                  링크를 붙여넣으면 서점·제목·금액을 자동으로 채워요.
+                  {discover && <> 링크가 없으면 <Link className="link" href="/requests/discover">뭐 읽지?에서 제목으로 찾기</Link></>}
                 </p>
               )}
               {lookup === "loading" && <p className="msg msg-info"><Icon name="history" />책 정보를 불러오는 중…</p>}

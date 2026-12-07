@@ -2,17 +2,19 @@ import "server-only";
 import { toYes24Book, type Yes24Book, type Yes24RawItem } from "./yes24-book";
 
 // yes24 Open API (https://developers.yes24.com/docs). 키는 서버 환경변수에만 두고 브라우저로 보내지 않는다.
-// 기본 키 한도: 하루 20,000건 · 초당 10건. 추천 목록은 Next 데이터 캐시로 1시간(우리 DB에 쌓지 않는다: 약관의 대량 수집 금지),
+// 기본 키 한도: 하루 20,000건 · 초당 10건. 추천 목록은 Next 데이터 캐시로 1시간, 검색 결과는 10분(우리 DB에 쌓지 않는다: 약관의 대량 수집 금지),
 // 책 한 권은 books 표에 저장해 같은 책을 다시 묻지 않는다 (yes24-cache.ts)
 
 const BASE = "https://apis.yes24.com/v1";
 /** 추천 목록 캐시 (초) */
 export const LIST_REVALIDATE = 3600;
+/** 검색 결과 캐시 (초). 같은 검색어를 여러 사람이 찾거나 [더 보기]로 이어 볼 때 다시 묻지 않는다 */
+const SEARCH_REVALIDATE = 600;
 /** 분야 목록 캐시 (초). 분야는 거의 바뀌지 않는다 */
 const CATEGORY_REVALIDATE = 86400;
 
-/** 결과가 없다는 뜻의 오류 코드 (상품 없음·ISBN 없음·목록 비어 있음) */
-const EMPTY_CODES = new Set(["GOODS_001", "GOODS_002", "BEST_001", "NEW_001", "ATTN_001"]);
+/** 결과가 없다는 뜻의 오류 코드 (상품 없음·ISBN 없음·목록 비어 있음·검색 결과 없음) */
+const EMPTY_CODES = new Set(["GOODS_001", "GOODS_002", "BEST_001", "NEW_001", "ATTN_001", "SEARCH_001"]);
 
 export class Yes24Error extends Error {
   constructor(public code: string, message?: string) {
@@ -60,6 +62,24 @@ export async function yes24List(kind: Yes24ListKind, categoryId: string, page: n
     LIST_PATH[kind],
     { categoryId, page, pageSize: LIST_PAGE_SIZE, detail: "N" },
     LIST_REVALIDATE,
+  );
+  return { items: (data?.items ?? []).map(toYes24Book), total: data?.totalCount ?? 0 };
+}
+
+export type Yes24SearchSort = "accuracy" | "recent";
+
+/** 실제 응답으로 고른 정렬 (2026-12-07): DEFAULT가 정확도순, RECENT가 출간일 최신순. RELATION은 세트·특별판이 먼저 나와 쓰지 않는다 */
+const SEARCH_SORT: Record<Yes24SearchSort, string> = { accuracy: "DEFAULT", recent: "RECENT" };
+
+/**
+ * 뭐 읽지? 검색 한 쪽 (20권). 국내도서(BOOK)에서 제목·작가·출판사·ISBN을 한 칸으로 찾는다. 걸러 내기 전 그대로.
+ * 결과가 없으면 빈 목록. yes24가 검색어를 고쳐서 찾아도 응답에 표시가 없다
+ */
+export async function yes24Search(query: string, sort: Yes24SearchSort, page: number): Promise<{ items: Yes24Book[]; total: number }> {
+  const data = await call<{ items: Yes24RawItem[]; totalCount: number }>(
+    "/goods/itemList",
+    { query, category: "BOOK", sort: SEARCH_SORT[sort], page, pageSize: LIST_PAGE_SIZE, detail: "N" },
+    SEARCH_REVALIDATE,
   );
   return { items: (data?.items ?? []).map(toYes24Book), total: data?.totalCount ?? 0 };
 }

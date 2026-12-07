@@ -15,7 +15,10 @@ export type Yes24RawItem = {
   adultYn?: string | null;
   cover?: string | null;
   link?: string | null;
+  /** "20140519" */
   publishDate?: string | null;
+  /** "국내도서-소설/시/희곡", "국내도서-IT 모바일-컴퓨터수험서" (상품 검색 응답에 온다) */
+  goodsSortNm?: string | null;
 };
 
 export type Yes24Book = {
@@ -34,6 +37,10 @@ export type Yes24Book = {
   adult: boolean;
   cover: string | null;
   link: string;
+  /** 출간 연도 "2014" */
+  year: string | null;
+  /** 국내도서 바로 아래 분야 이름 ("소설/시/희곡"). 추천 분야(discover_categories.name)와 같은 이름이다 */
+  category: string | null;
 };
 
 export const yes24ProductUrl = (itemId: number | string) => `https://www.yes24.com/product/goods/${itemId}`;
@@ -52,7 +59,16 @@ export function toYes24Book(raw: Yes24RawItem): Yes24Book {
     adult: raw.adultYn === "Y",
     cover: raw.cover || null,
     link: raw.link || yes24ProductUrl(raw.itemId),
+    year: /^\d{4}/.exec(raw.publishDate ?? "")?.[0] ?? null,
+    category: raw.goodsSortNm?.split("-")[1]?.trim() || null,
   };
+}
+
+/** 검색어 다듬기: 앞뒤 공백·겹친 공백을 줄이고 100자까지. ISBN(하이픈·공백 섞인 10·13자리)은 숫자만 */
+export function normalizeSearchQuery(raw: string | null | undefined): string {
+  const q = (raw ?? "").replace(/\s+/g, " ").trim().slice(0, 100);
+  const digits = q.replace(/[-\s]/g, "");
+  return /^(\d{9}[\dXx]|\d{13})$/.test(digits) ? digits.toUpperCase() : q;
 }
 
 /** 지금 살 수 있는 상태. 예약판매도 주문은 된다 (도착이 늦을 뿐) */
@@ -80,19 +96,28 @@ export type CardState =
   | { kind: "mine" }
   | { kind: "over"; by: number }
   | { kind: "over_limit"; budget: number }
+  | { kind: "off_category"; category: string }
   | { kind: "no_cycle" }
   | { kind: "locked" };
 
 /**
  * 뭐 읽지? 카드 아래쪽: 구매 요청 폼·DB(create_request)와 같은 기준으로 지금 요청할 수 있는지.
  * - mine: 이 회차에 같은 ISBN으로 요청한 책 (취소 제외) — purchase_requests_no_dup_isbn과 같은 기준
+ * - off_category: 검색 결과에서 운영진이 고른 분야(allowedCategories) 밖의 책. 분야를 모르면 막지 않는다 (링크 요청처럼)
  * - over_limit: 한 권이 1인 한도 자체를 넘음, over: 남은 금액(한도 − 요청 − 커피 예약)보다 비쌈
  */
 export function cardState(
-  book: { isbn: string | null; price: number },
-  ctx: { cycle: { budget: number; remaining: number } | null; canRequest: boolean; requestedIsbns: ReadonlySet<string> },
+  book: { isbn: string | null; price: number; category?: string | null },
+  ctx: {
+    cycle: { budget: number; remaining: number } | null;
+    canRequest: boolean;
+    requestedIsbns: ReadonlySet<string>;
+    /** 검색 결과일 때만. 추천 목록은 이미 분야별이라 null */
+    allowedCategories?: ReadonlySet<string> | null;
+  },
 ): CardState {
   if (book.isbn && ctx.requestedIsbns.has(book.isbn)) return { kind: "mine" };
+  if (ctx.allowedCategories && book.category && !ctx.allowedCategories.has(book.category)) return { kind: "off_category", category: book.category };
   if (!ctx.cycle) return { kind: "no_cycle" };
   if (!ctx.canRequest) return { kind: "locked" };
   if (book.price > ctx.cycle.budget) return { kind: "over_limit", budget: ctx.cycle.budget };
