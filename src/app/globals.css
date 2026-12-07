@@ -119,6 +119,9 @@ fieldset.vo-fs { display: contents; min-width: 0; margin: 0; padding: 0; border:
 .foot-line > * + *::before { content: "·"; margin: 0 8px; color: var(--past); }
 .foot a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--past); }
 .foot a:hover { color: var(--ink); }
+/* yes24 자료를 보여 주는 화면만: 크레딧 맨 앞 출처 (시안: Doan 캔버스 footer-credit-drafts A). 로고는 검은 글자라 어두운 화면에서도 흰 바탕 위에 */
+.foot-yes { display: inline-flex; align-items: center; gap: 6px; }
+.yes-logo { display: block; height: 18px; width: auto; padding: 1px 4px; background: white; }
 .appbar { display: none; align-items: center; justify-content: space-between; gap: 12px; height: 56px; padding: 0 max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px)); border-bottom: 2px solid var(--ink); }
 .appbar .logo { padding: 0; font: 800 20px/1 var(--font-sans); letter-spacing: -0.03em; }
 .appbar-right { display: flex; align-items: center; gap: 12px; font: 500 13px/18px var(--font-sans); color: var(--ink2); }
@@ -1050,10 +1053,6 @@ html:has(> body > .login), body:has(> .login) { height: 100%; }
 .cv { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border: 1px solid var(--rule); background: var(--fill); }
 .cv-none { display: grid; place-items: center; border-style: dashed; border-color: var(--past); background: var(--bg); color: var(--past); }
 .cv-none .ic { width: 20px; height: 20px; }
-/* 화면 아래 출처 표시 (yes24 약관). 로고는 검은 글자라 어두운 화면에서도 흰 바탕 위에 */
-.yes-credit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding-top: 14px; border-top: 1px solid var(--rule); font: 500 12px/18px var(--font-sans); color: var(--ink2); }
-.yes-credit > span:first-child { display: inline-flex; align-items: center; gap: 8px; }
-.yes-logo { display: block; height: 22px; width: auto; padding: 2px 5px; background: white; }
 
 /* 뭐 읽지? */
 .dc-back { display: inline-flex; align-items: center; gap: 2px; margin-bottom: 8px; font: 600 13px/18px var(--font-sans); color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; }

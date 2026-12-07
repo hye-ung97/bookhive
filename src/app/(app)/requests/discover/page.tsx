@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DdayChip } from "@/components/badges";
-import { BookCover, Yes24Credit } from "@/components/book-cover";
+import { BookCover } from "@/components/book-cover";
 import { Icon } from "@/components/icon";
 import { ViewOnlyBar } from "@/components/view-only";
 import { requireMe } from "@/lib/auth";
@@ -96,7 +96,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
         <div>
           <Link className="dc-back" href="/requests"><Icon name="chevL" />책 요청</Link>
           <h1 className="t-title">뭐 읽지?</h1>
-          <p className="page-sub">yes24 추천 목록에서 마음에 드는 책을 골라 바로 요청해요.</p>
+          <p className="page-sub">yes24 추천 목록에서 마음에 드는 책을 골라 바로 요청해요. 표지를 누르면 yes24 상품 페이지가 열려요. 금액은 yes24 판매가예요.</p>
         </div>
       </div>
       <ViewOnlyBar />
@@ -212,8 +212,6 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
           )}
         </section>
       )}
-
-      <Yes24Credit>표지를 누르면 yes24 상품 페이지가 열려요. 금액은 yes24 판매가예요.</Yes24Credit>
     </>
   );
 }

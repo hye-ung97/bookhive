@@ -17,17 +17,3 @@ export function BookCover({ src, size = "L", className }: { src: string | null |
   // eslint-disable-next-line @next/next/no-img-element -- yes24 이미지 서버의 표지를 그대로 쓴다 (우리 쪽에 다시 저장하지 않음)
   return <img className={`cv${className ? ` ${className}` : ""}`} src={url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />;
 }
-
-/** 화면 아래 출처 표시 (약관: 회사를 출처로 표기). 로고는 yes24가 API로 주는 로고 이미지 */
-export function Yes24Credit({ lead = "도서 정보 제공", children }: { lead?: string; children?: React.ReactNode }) {
-  return (
-    <div className="yes-credit">
-      <span>
-        {lead}
-        {/* eslint-disable-next-line @next/next/no-img-element -- yes24 API meta.logoUrl */}
-        <img className="yes-logo" src="https://image.yes24.com/sysimage/apis/openapi/images/logoN4.svg" alt="YES24" />
-      </span>
-      {children && <span>{children}</span>}
-    </div>
-  );
-}

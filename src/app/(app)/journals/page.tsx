@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { after } from "next/server";
-import { BookCover, Yes24Credit } from "@/components/book-cover";
+import { BookCover } from "@/components/book-cover";
 import { CycleTag } from "@/components/badges";
 import { Icon } from "@/components/icon";
 import { RoundPicker } from "@/components/round-picker";
@@ -62,7 +62,9 @@ export default async function JournalsPage({ searchParams }: { searchParams: Pro
       <div className="page-head">
         <div>
           <h1 className="t-title">{label} 모두의 일지 <CycleTag status={cycle.status} /></h1>
-          <p className="page-sub">{journals.length}편 · 동아리 멤버 모두가 읽을 수 있어요</p>
+          <p className="page-sub">
+            {journals.length}편 · 동아리 멤버 모두가 읽을 수 있어요{covers && journals.length > 0 && " · 표지를 누르면 yes24 상품 페이지가 열려요"}
+          </p>
         </div>
         {rounds.length > 1 && (
           <RoundPicker rounds={rounds.map((c) => ({ key: roundKey(c.month), label: roundLabel(c.month, today) }))} current={key} />
@@ -121,7 +123,6 @@ export default async function JournalsPage({ searchParams }: { searchParams: Pro
           <strong>{label}에 올라온 일지가 아직 없어요</strong>
         </div>
       )}
-      {covers && journals.length > 0 && <Yes24Credit lead="책 표지 · 도서 정보 제공">표지를 누르면 yes24 상품 페이지가 열려요.</Yes24Credit>}
     </>
   );
 }

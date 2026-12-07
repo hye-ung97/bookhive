@@ -28,16 +28,22 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/settings", label: "설정" },
 ];
 
+/** yes24 자료를 보여 주는 화면 (뭐 읽지? 추천 목록, 모두의 일지 표지). 푸터 크레딧 맨 앞에 출처를 붙인다 */
+const YES24_PATHS = ["/requests/discover", "/journals"];
+
 export const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
 /** 데스크톱 왼쪽 목차 + 모바일 위 막대·하단 글자 탭. 지금 화면은 검게 뒤집는다 */
 export function AppShell({
   me,
   theme: initialTheme,
+  yes24,
   children,
 }: {
   me: { name: string; isAdmin: boolean; isViewer: boolean; roleTitle: string | null; photoPending?: number };
   theme: Theme;
+  /** yes24 연결이 켜져 있는지 (서버 환경변수라 레이아웃이 알려 준다) */
+  yes24: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -58,6 +64,7 @@ export function AppShell({
   // 탭에 없는 화면은 들어오는 탭에 불을 켠다 (운영 화면 → 운영, 벌점 → 내 기록)
   const tabActive = (href: string) =>
     href.startsWith("/admin") ? isActive(pathname, "/admin") : navActive(href) || (href === "/me" && isActive(pathname, "/penalties"));
+  const yes24Credit = yes24 && YES24_PATHS.some((p) => isActive(pathname, p));
   const initial = me.name.slice(-2, -1) || me.name[0];
   const signout = (
     <form className="signout" action="/auth/signout" method="post">
@@ -110,7 +117,7 @@ export function AppShell({
           <main>
             <ViewOnlyProvider value={me.isViewer}>{children}</ViewOnlyProvider>
           </main>
-          <SiteFooter />
+          <SiteFooter yes24={yes24Credit} />
         </div>
         <nav className="tabs" aria-label="하단 메뉴">
           {tabs.map((t) => (
