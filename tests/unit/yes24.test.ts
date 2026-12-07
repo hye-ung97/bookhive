@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buyLink } from "@/lib/books/parse-store-url";
-import { cardState, coverAt, isListable, normalizeSearchQuery, priceNote, shortAuthor, statusWarning, toYes24Book } from "@/lib/books/yes24-book";
+import { buyLink, looksLikeUrl } from "@/lib/books/parse-store-url";
+import { cardState, coverAt, isListable, normalizeSearchQuery, priceNote, shortAuthor, statusWarning, toSearchBook, toYes24Book } from "@/lib/books/yes24-book";
 
 // yes24 Open API 실제 응답(2026-12-07, 베스트셀러 소설/시/희곡)에서 가져온 항목
 const raw = {
@@ -113,6 +113,36 @@ describe("normalizeSearchQuery (뭐 읽지? 검색어)", () => {
   });
   it("100자까지만", () => {
     expect(normalizeSearchQuery("가".repeat(150))).toHaveLength(100);
+  });
+});
+
+describe("looksLikeUrl (요청 폼 링크 칸: 링크 vs 검색어)", () => {
+  it.each([
+    ["https://www.yes24.com/product/goods/13137546", true],
+    ["http://product.kyobobook.co.kr/detail/S000213447321", true],
+    ["www.yes24.com/product/goods/1", true],
+    ["m.yes24.com/goods/detail/1", true],
+    ["yes24.com/product/goods/1", true],
+    ["coupang.com/vp/products/1", true],
+    ["  https://example.com  ", true],
+    ["클레어 키건", false],
+    ["흰", false],
+    ["Node.js 교과서", false],
+    ["Node.js", false],
+    ["9788936434120", false],
+    ["978-89-364-3412-0", false],
+  ])("%s → %s", (input, out) => {
+    expect(looksLikeUrl(input)).toBe(out);
+  });
+});
+
+describe("toSearchBook (링크 칸 검색 목록)", () => {
+  it("저자를 줄이고 저자·출판사 한 줄, 출간 연도·분야는 그대로", () => {
+    expect(toSearchBook(toYes24Book({ ...raw, goodsSortNm: "국내도서-소설/시/희곡" }))).toEqual({
+      itemId: 197068949, title: "가호", author: "무라카미 하루키", byline: "무라카미 하루키 · 문학동네", year: "2026",
+      price: 16650, cover: "https://image.yes24.com/goods/197068949/L", isbn: "9791141691370",
+      link: "https://www.yes24.com/product/goods/197068949", category: "소설/시/희곡",
+    });
   });
 });
 

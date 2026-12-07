@@ -47,6 +47,15 @@ export function parseStoreUrl(input: string): ParsedStoreUrl {
   return { ok: false, error: "UNSUPPORTED_STORE" };
 }
 
+/**
+ * 책 요청 폼의 링크 칸: 링크로 볼지, 제목·작가 검색어로 볼지. http(s)://·www.로 시작하거나, 서점 주소가 들어 있거나,
+ * "도메인/경로" 모양이면 링크. "Node.js 교과서"·"흰"·ISBN은 검색어
+ */
+export function looksLikeUrl(input: string): boolean {
+  const v = input.trim();
+  return /^(https?:\/\/|www\.|m\.)/i.test(v) || /(yes24\.com|kyobobook\.co\.kr)/i.test(v) || /^[\w-]+(\.[\w-]+)+\/\S*$/.test(v);
+}
+
 export const STORE_NAME: Record<Store | "other", string> = {
   yes24: "yes24",
   kyobo: "교보문고",

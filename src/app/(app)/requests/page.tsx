@@ -68,6 +68,8 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
     };
   });
   const mine = await Promise.all(open.map((c) => requestsForCycle(c.id, me.id)));
+  // 링크 칸 검색 목록의 "이미 요청" (취소 제외, 같은 ISBN = 같은 책: DB의 중복 기준과 같다)
+  const requested = Object.fromEntries(open.map((c, i) => [c.id, mine[i].flatMap((r) => (r.isbn ? [r.isbn] : []))]));
   // 링크로 요청하기(아래 폼)는 그대로, yes24 추천에서 골라 요청하는 길을 하나 더
   const discover = yes24Enabled() && (
     <Link className="btn" href="/requests/discover"><Icon name="book" />뭐 읽지? 추천 보기</Link>
@@ -113,7 +115,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
       )}
 
       <div className="split">
-        <RequestForm key={editing?.id ?? "new"} cycles={formCycles} initialCycleKey={sp.cycle} editing={editing} discover={Boolean(discover)} />
+        <RequestForm key={editing?.id ?? "new"} cycles={formCycles} initialCycleKey={sp.cycle} editing={editing} discover={Boolean(discover)} requested={requested} />
         <div className="rq-mine">
           {open.map((c, i) => {
             const b = budgets.get(c.id);

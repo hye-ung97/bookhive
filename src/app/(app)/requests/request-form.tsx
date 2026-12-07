@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useMemo, useRef, useState } from "react";
+import { BookCover } from "@/components/book-cover";
 import { BudgetGauge, BudgetLegend } from "@/components/budget-gauge";
 import { Icon } from "@/components/icon";
 import { useViewOnly, ViewOnlyFieldset } from "@/components/view-only";
-import { parseStoreUrl, STORE_NAME, type Store } from "@/lib/books/parse-store-url";
+import { looksLikeUrl, parseStoreUrl, STORE_NAME, type Store } from "@/lib/books/parse-store-url";
+import type { SearchBook } from "@/lib/books/yes24-book";
 import { md, won } from "@/lib/format";
 import { submitRequest, type ActionState } from "./actions";
+import { BookSearchInput } from "./book-search-input";
 
 export type FormCycle = {
   id: string;
@@ -30,12 +33,14 @@ const LOOKUP_ERROR: Partial<Record<Lookup, string>> = {
   NOT_PRODUCT_PAGE: "책 상세 페이지 링크를 넣어 주세요. 검색 결과나 메인 페이지 링크는 안 돼요.",
 };
 
-export function RequestForm({ cycles, initialCycleKey, editing, discover = false }: {
+export function RequestForm({ cycles, initialCycleKey, editing, discover = false, requested = {} }: {
   cycles: FormCycle[];
   initialCycleKey?: string;
   editing: Editing | null;
-  /** 위에 [뭐 읽지? 추천 보기]가 있으면 링크 칸 안내에 한 줄 더 */
+  /** yes24 연결이 있으면: 링크 칸에 제목·작가를 쳐서 yes24에서 찾아 고를 수 있다 (새 요청만) */
   discover?: boolean;
+  /** 회차별로 이미 요청한 책 ISBN (검색 목록에서 "이미 요청"을 가린다) */
+  requested?: Record<string, string[]>;
 }) {
   const [cycleId, setCycleId] = useState(
     editing?.cycleId ?? (cycles.length === 1 ? cycles[0].id : (cycles.find((c) => c.key === initialCycleKey)?.id ?? "")),
@@ -47,6 +52,10 @@ export function RequestForm({ cycles, initialCycleKey, editing, discover = false
   const [author, setAuthor] = useState("");
   const [price, setPrice] = useState(editing ? String(editing.price) : "");
   const [lookup, setLookup] = useState<Lookup>(editing ? "filled" : "idle");
+  // 링크 칸 검색 목록에서 고른 책 (칸 대신 표지·제목 줄로 보인다). ✕를 누르면 다시 칸이 나오고 포커스
+  const [picked, setPicked] = useState<SearchBook | null>(null);
+  const [refocus, setRefocus] = useState(false);
+  const searchable = discover && !editing;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const inflight = useRef<AbortController>(undefined);
   // 같은 요청을 다시 보내도(더블클릭·재시도) 한 건만 생기도록. 성공하면 새 키
@@ -55,6 +64,7 @@ export function RequestForm({ cycles, initialCycleKey, editing, discover = false
   const reset = () => {
     setUrl(""); setCanonical(""); setStore(""); setTitle(""); setAuthor(""); setPrice("");
     setLookup("idle");
+    setPicked(null);
     idem.current = undefined;
   };
   const [state, formAction, pending] = useActionState<ActionState, FormData>(async (prev, fd) => {
@@ -93,7 +103,28 @@ export function RequestForm({ cycles, initialCycleKey, editing, discover = false
   const onUrlChange = (value: string) => {
     setUrl(value);
     clearTimeout(timer.current);
+    // 링크가 아닌 글자는 검색어 (BookSearchInput이 찾는다): 링크 조회는 멈추고 "링크 형식이 아니에요"도 띄우지 않는다
+    if (searchable && value.trim() && !looksLikeUrl(value)) {
+      inflight.current?.abort();
+      setLookup("idle"); setStore(""); setCanonical("");
+      return;
+    }
     timer.current = setTimeout(() => runLookup(value), 450);
+  };
+
+  // 검색 목록에서 고르면: 그 책의 yes24 링크를 붙인 것처럼. 제목·금액은 목록 값으로 먼저 채우고 링크 조회가 확인한다
+  const pickBook = (book: SearchBook) => {
+    clearTimeout(timer.current);
+    setPicked(book);
+    setUrl(book.link);
+    setTitle(book.title);
+    setAuthor(book.author);
+    setPrice(String(book.price));
+    runLookup(book.link);
+  };
+  const unpick = () => {
+    reset();
+    setRefocus(true);
   };
 
   const cycle = cycles.find((c) => c.id === cycleId);
@@ -103,6 +134,7 @@ export function RequestForm({ cycles, initialCycleKey, editing, discover = false
   const remaining = cycle ? cycle.budget - used - reserved : 0;
   const err = !cycle ? null : amount > cycle.budget ? "one" : amount > remaining ? "sum" : null;
   const urlBad = lookup === "INVALID_URL" || lookup === "UNSUPPORTED_STORE" || lookup === "NOT_PRODUCT_PAGE";
+  const requestedIsbns = useMemo(() => new Set(requested[cycleId] ?? []), [requested, cycleId]);
   const blocked =
     !cycle || !cycle.participant || urlBad || lookup === "idle" || lookup === "loading" || !title.trim() || !amount || !!err || pending;
 
@@ -150,25 +182,53 @@ export function RequestForm({ cycles, initialCycleKey, editing, discover = false
           </div>
 
           <div className="field">
-            <label className="label" htmlFor="f-url">책 링크 <small>yes24 · 교보문고 도서만</small></label>
-            <input
-              className={`input${urlBad ? " is-err" : ""}`}
-              id="f-url"
-              type="url"
-              inputMode="url"
-              autoComplete="off"
-              placeholder="https://www.yes24.com/product/goods/…"
-              value={url}
-              disabled={!!editing}
-              onChange={(e) => onUrlChange(e.target.value)}
-              onPaste={(e) => { const v = e.clipboardData.getData("text"); clearTimeout(timer.current); setUrl(v); runLookup(v); e.preventDefault(); }}
-              aria-describedby="url-msg"
-            />
+            {picked ? (
+              <span className="label">책 링크 또는 제목 <small>yes24 · 교보문고 도서만</small></span>
+            ) : (
+              <label className="label" htmlFor="f-url">{searchable ? "책 링크 또는 제목" : "책 링크"} <small>yes24 · 교보문고 도서만</small></label>
+            )}
+            {picked ? (
+              <div className="picked">
+                <BookCover src={picked.cover} size="M" />
+                <span className="cb-t">{picked.title}</span>
+                <span className="cb-m">
+                  {[picked.byline, picked.year].filter(Boolean).join(" · ")} · <a className="link" href={picked.link} target="_blank" rel="noopener">yes24에서 보기</a>
+                </span>
+                <button className="icon-btn" type="button" aria-label="다른 책 찾기" onClick={unpick}><Icon name="x" /></button>
+              </div>
+            ) : searchable ? (
+              <BookSearchInput
+                value={url}
+                invalid={urlBad}
+                describedBy="url-msg"
+                cycle={cycle && cycle.participant ? { budget: cycle.budget, remaining } : null}
+                requestedIsbns={requestedIsbns}
+                autoFocus={refocus}
+                onValueChange={onUrlChange}
+                onPasteUrl={(v) => { clearTimeout(timer.current); setUrl(v); runLookup(v); }}
+                onPick={pickBook}
+              />
+            ) : (
+              <input
+                className={`input${urlBad ? " is-err" : ""}`}
+                id="f-url"
+                type="url"
+                inputMode="url"
+                autoComplete="off"
+                placeholder="https://www.yes24.com/product/goods/…"
+                value={url}
+                disabled={!!editing}
+                onChange={(e) => onUrlChange(e.target.value)}
+                onPaste={(e) => { const v = e.clipboardData.getData("text"); clearTimeout(timer.current); setUrl(v); runLookup(v); e.preventDefault(); }}
+                aria-describedby="url-msg"
+              />
+            )}
             <div id="url-msg" aria-live="polite">
               {lookup === "idle" && (
                 <p className="hint">
-                  링크를 붙여넣으면 서점·제목·금액을 자동으로 채워요.
-                  {discover && <> 링크가 없으면 <Link className="link" href="/requests/discover">뭐 읽지?에서 제목으로 찾기</Link></>}
+                  {searchable
+                    ? "링크를 붙여넣거나 제목·작가·ISBN으로 찾아요. 교보문고 책은 링크를 붙여 주세요."
+                    : "링크를 붙여넣으면 서점·제목·금액을 자동으로 채워요."}
                 </p>
               )}
               {lookup === "loading" && <p className="msg msg-info"><Icon name="history" />책 정보를 불러오는 중…</p>}

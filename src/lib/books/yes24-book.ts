@@ -64,6 +64,47 @@ export function toYes24Book(raw: Yes24RawItem): Yes24Book {
   };
 }
 
+/** 책 요청 폼의 링크 칸 검색 목록 한 줄 (/api/books/search 응답). 고르면 link를 붙인 것처럼 채운다 */
+export type SearchBook = {
+  itemId: number;
+  title: string;
+  /** 줄인 저자 ("한강", "김채원 외") */
+  author: string;
+  /** "한강 · 창비" */
+  byline: string;
+  year: string | null;
+  price: number;
+  cover: string | null;
+  isbn: string | null;
+  link: string;
+  category: string | null;
+};
+
+/** /api/books/search 응답 */
+export type BookSearchResponse = {
+  /** yes24가 찾은 전체 권수 (걸러 내기 전) */
+  total: number;
+  items: SearchBook[];
+  /** 요청할 수 있는 분야 이름 (뭐 읽지? 추천 분야). 아직 고르지 않았으면 null = 분야로 막지 않음 */
+  allowed: string[] | null;
+};
+
+export function toSearchBook(b: Yes24Book): SearchBook {
+  const author = shortAuthor(b.author);
+  return {
+    itemId: b.itemId,
+    title: b.title,
+    author,
+    byline: [author, b.publisher].filter(Boolean).join(" · "),
+    year: b.year,
+    price: b.price,
+    cover: b.cover,
+    isbn: b.isbn,
+    link: b.link,
+    category: b.category,
+  };
+}
+
 /** 검색어 다듬기: 앞뒤 공백·겹친 공백을 줄이고 100자까지. ISBN(하이픈·공백 섞인 10·13자리)은 숫자만 */
 export function normalizeSearchQuery(raw: string | null | undefined): string {
   const q = (raw ?? "").replace(/\s+/g, " ").trim().slice(0, 100);
