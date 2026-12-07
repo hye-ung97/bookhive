@@ -9,6 +9,7 @@ import { yes24Enabled } from "@/lib/books/yes24";
 import { getMyRequest, listCycles, myBudgets, myPhotoCycles, openCycles, readingCycle, requestsForCycle } from "@/lib/data";
 import { kstToday, md, roundKey, roundLabel, won } from "@/lib/format";
 import type { RequestRow } from "@/lib/types";
+import { NEWS, newMarks } from "@/lib/whats-new";
 import { DeleteRequest } from "./delete-request";
 import { RequestForm, type Editing, type FormCycle } from "./request-form";
 
@@ -70,9 +71,12 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   const mine = await Promise.all(open.map((c) => requestsForCycle(c.id, me.id)));
   // 링크 칸 검색 목록의 "이미 요청" (취소 제외, 같은 ISBN = 같은 책: DB의 중복 기준과 같다)
   const requested = Object.fromEntries(open.map((c, i) => [c.id, mine[i].flatMap((r) => (r.isbn ? [r.isbn] : []))]));
-  // 링크로 요청하기(아래 폼)는 그대로, yes24 추천에서 골라 요청하는 길을 하나 더
+  // 링크로 요청하기(아래 폼)는 그대로, yes24 추천에서 골라 요청하는 길을 하나 더. 새 기능 소식 뒤 2주 동안 NEW
+  const discoverNew = newMarks(NEWS, today, { staff: me.isAdmin || me.isViewer, enabled: { yes24: yes24Enabled() } }).includes("/requests/discover");
   const discover = yes24Enabled() && (
-    <Link className="btn" href="/requests/discover"><Icon name="book" />뭐 읽지? 추천 보기</Link>
+    <Link className="btn" href="/requests/discover">
+      <Icon name="book" />뭐 읽지? 추천 보기{discoverNew && <span className="new-tag">NEW</span>}
+    </Link>
   );
 
   if (!open.length) {

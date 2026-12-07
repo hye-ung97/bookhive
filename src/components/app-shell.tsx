@@ -40,7 +40,7 @@ export function AppShell({
   yes24,
   children,
 }: {
-  me: { name: string; isAdmin: boolean; isViewer: boolean; roleTitle: string | null; photoPending?: number };
+  me: { name: string; isAdmin: boolean; isViewer: boolean; roleTitle: string | null; photoPending?: number; newMarks?: string[] };
   theme: Theme;
   /** yes24 연결이 켜져 있는지 (서버 환경변수라 레이아웃이 알려 준다) */
   yes24: boolean;
@@ -50,8 +50,9 @@ export function AppShell({
   const [theme, setTheme] = useState(initialTheme);
   // 모두의 일지는 메뉴에 따로 없고 일지 쓰기에서 들어가므로 일지 쓰기에 불을 켠다
   const navActive = (href: string) => isActive(pathname, href) || (href === "/journal" && isActive(pathname, "/journals"));
-  // 활동 사진 옆 "아직 N": 처음 여는 회차에서 사진 체크 전인 사람 수
-  const badge = (href: string) => (href === "/admin/photos" && me.photoPending ? `아직 ${me.photoPending}` : null);
+  // 활동 사진 옆 "아직 N": 처음 여는 회차에서 사진 체크 전인 사람 수. 새 기능이 생긴 메뉴는 소식 뒤 2주 동안 "NEW"
+  const badge = (href: string) =>
+    href === "/admin/photos" && me.photoPending ? `아직 ${me.photoPending}` : me.newMarks?.includes(href) ? "NEW" : null;
   const link = (item: NavItem) => (
     <Link key={item.href} className="nav" href={item.href} aria-current={navActive(item.href) ? "page" : undefined}>
       {item.label}

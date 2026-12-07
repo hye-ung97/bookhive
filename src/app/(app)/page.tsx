@@ -1,11 +1,14 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { Fragment, type CSSProperties } from "react";
 import { CYCLE_STATUS_LABEL, StatusBadge } from "@/components/badges";
 import { CopyButton } from "@/components/copy-button";
 import { Icon } from "@/components/icon";
 import { RoundPicker } from "@/components/round-picker";
+import { WhatsNew } from "@/components/whats-new";
 import { requireMe } from "@/lib/auth";
 import { STORE_NAME } from "@/lib/books/parse-store-url";
+import { yes24Enabled } from "@/lib/books/yes24";
 import {
   activeMembers,
   findByKey,
@@ -41,6 +44,7 @@ import { requestRoster } from "@/lib/request-roster";
 import { requestSheetRows, toTsv } from "@/lib/request-sheet";
 import { pickDefaultRound } from "@/lib/rounds";
 import type { Budget, Cycle, RequestRow } from "@/lib/types";
+import { NEWS, NEWS_SEEN_COOKIE, parseSeen, pickNews } from "@/lib/whats-new";
 
 const NOT_PARTICIPANT = "이 회차의 참가자로 등록되어 있지 않아요. 총무에게 문의해 주세요.";
 /** 홈 화면에서 한 번에 보여 줄 요청 수 (모바일 목록). 나머지는 펼쳐서 본다 */
@@ -143,6 +147,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   ]);
   const readingById = new Map(readingRounds.map((r) => [r.cycle.id, r]));
   const shown = mineOnly ? rows.filter((r) => r.member_id === me.id) : rows;
+  // 새 기능 확인창은 홈에서만 (Slack 알림을 눌러 다른 화면으로 바로 들어온 사람은 막지 않는다)
+  const news = pickNews(NEWS, parseSeen((await cookies()).get(NEWS_SEEN_COOKIE)?.value), today, {
+    staff: me.isAdmin || me.isViewer,
+    enabled: { yes24: yes24Enabled() },
+  });
   // 하단 "N / M명 요청"과 명단은 같은 기준으로 센다 (보기 전환과 상관없이 회차 전체)
   const roster = requestRoster(rows, members);
   const roundHref = (view?: string) => {
@@ -668,6 +677,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </div>
         )}
       </section>
+      {news && <WhatsNew key={news.latest.id} latest={news.latest} older={news.older} />}
     </>
   );
 }
