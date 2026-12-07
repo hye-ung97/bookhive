@@ -6,7 +6,9 @@
 //   npm run migrate -- import --prod             운영 DB(.env.supabase-prod)에 실제로 넣는다
 //   npm run migrate -- journals [--tab=2026-10] [--prod] [--dry-run]   이관 뒤 시트에 늦게 채워진 일지만 넣는다 (이미 있는 일지는 그대로)
 //   npm run migrate -- relink-receipts [--prod] [--dry-run]   파일 이름만 남은 이관 영수증을 시트의 Drive 링크로 바꾼다
-//   npm run migrate -- backfill-isbn [--prod] [--dry-run]     진행 중 회차의 이관 요청에 서점 링크로 ISBN을 채운다 (AI 초안 책 소개용)
+//   npm run migrate -- backfill-isbn [--all] [--prod] [--dry-run]   진행 중 회차(--all: 모든 회차)의 이관 요청에 서점 링크로 ISBN을 채운다 (AI 초안 책 소개 · 일지 표지)
+//   npm run migrate -- legacy-isbn search [--prod]            ISBN 없는 이관 일지의 책을 제목으로 찾아 data/legacy/legacy-isbn.csv 로 (확인용)
+//   npm run migrate -- legacy-isbn apply [--prod] [--dry-run] 확인한 CSV의 ISBN을 journals.legacy_isbn에 넣는다 (모두의 일지 표지)
 //
 // 옵션: --reading=2026-11  읽는 중으로 둘 회차 (기본: 가장 최근 회차, none이면 모두 마감)
 //       --db-url=postgres://…  직접 지정 (기본: SUPABASE_DB_URL 또는 로컬)
@@ -16,11 +18,12 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Client } from "pg";
-import { BROWSER_HEADERS, extractKyobo, extractYes24 } from "../../src/lib/books/extract";
+import { BROWSER_HEADERS, extractKyobo, extractYes24, normalizeIsbn } from "../../src/lib/books/extract";
 import { parseStoreUrl } from "../../src/lib/books/parse-store-url";
 import {
-  buildNameIndex, classifyExpense, extractSheetLinks, isCoffeeExtra, mapStatus, matchBook, parseCsv, parseJournalTab,
-  parseMembers, parseRequestTab, parseSheetDate, resolveNames, type RequestTab, type SheetJournal,
+  buildNameIndex, classifyExpense, extractSheetLinks, isCoffeeExtra, mainTitle, mapStatus, matchBook, normalizeTitle, parseCsv,
+  parseJournalTab, parseMembers, parseRequestTab, parseSheetDate, pickBookByTitle, resolveNames,
+  type KakaoDoc, type RequestTab, type SheetJournal,
 } from "./parse";
 
 const SHEETS = { s1: "1ucyvUDFDTLP4VcVzE8u1JqNhRnMz9Nj3rpIVKfPa2Sg", s2: "10Y0klq09joo5OuR2BwDm4WtAnjdF1HVrvFYUjyP6hNw" } as const;
@@ -587,20 +590,24 @@ async function upsertJournal(
 /**
  * 진행 중 회차(요청 받는 중·읽는 중)의 요청 중 ISBN이 없는 것을 서점 링크로 채운다.
  * 시트에서 온 요청은 ISBN이 없어서 AI 일지 초안이 카카오 책 소개를 못 찾는다.
+ * --all: 일지가 이어진 요청은 마감된 회차·취소된 요청까지 (모두의 일지 표지: 일지는 취소된 요청에도 이어져 있을 수 있다)
  * 서점 페이지는 이 컴퓨터에서 읽는다(교보는 해외 IP를 막는다). 저자가 비어 있으면 함께 채운다
  */
 async function backfillIsbn() {
   const dryRun = flag("dry-run") !== undefined;
+  const all = flag("all") !== undefined;
   const { client, target } = await dbClient();
   await client.connect();
-  console.log(`대상 DB: ${target}${dryRun ? " (드라이런: 끝나면 되돌림)" : ""}`);
+  console.log(`대상 DB: ${target}${dryRun ? " (드라이런: 끝나면 되돌림)" : ""}${all ? " · 모든 회차" : ""}`);
   try {
     await client.query("begin");
     const { rows } = await client.query(
       `select pr.id, pr.url, pr.title, to_char(c.month, 'YYYY-MM') as round
        from public.purchase_requests pr join public.cycles c on c.id = pr.cycle_id
-       where c.status <> 'closed' and pr.isbn is null and pr.cancelled_at is null and pr.url is not null
-       order by c.month, pr.created_at`);
+       where pr.isbn is null and pr.url is not null
+         and ((c.status <> 'closed' and pr.cancelled_at is null)
+           or ($1 and exists (select 1 from public.journals j where j.purchase_request_id = pr.id)))
+       order by c.month, pr.created_at`, [all]);
     let filled = 0;
     const failed: string[] = [];
     for (const r of rows) {
@@ -628,7 +635,7 @@ async function backfillIsbn() {
       }
     }
     await client.query(dryRun ? "rollback" : "commit");
-    console.log(`ISBN 없는 진행 중 회차 요청 ${rows.length}건 중 채움 ${filled}건${dryRun ? " (드라이런)" : ""}`);
+    console.log(`ISBN 없는 ${all ? "진행 중 회차·일지가 이어진 " : "진행 중 회차 "}요청 ${rows.length}건 중 채움 ${filled}건${dryRun ? " (드라이런)" : ""}`);
     if (failed.length) console.log(`못 채움 ${failed.length}건:\n  ${failed.join("\n  ")}`);
   } catch (e) {
     await client.query("rollback").catch(() => {});
@@ -638,11 +645,173 @@ async function backfillIsbn() {
   }
 }
 
+// ───────── legacy-isbn: 이관 일지의 책을 제목으로 찾아 ISBN을 둔다 (모두의 일지 표지) ─────────
+
+const LEGACY_ISBN_CSV = path.join(DATA, "legacy-isbn.csv");
+const LEGACY_ISBN_HEAD = ["journal_id", "round", "title", "isbn", "source", "found_title", "found_authors", "found_publisher", "found_status", "note"];
+
+/**
+ * search: 표지를 찾을 ISBN이 없는 이관 일지(구매 요청과 안 이어졌거나 요청에 ISBN이 없음)를 모아 제목으로 ISBN을 찾고
+ *   data/legacy/legacy-isbn.csv 로 쓴다 (DB는 읽기만). 같은 제목을 다른 멤버가 ISBN과 함께 요청했으면 그 ISBN을,
+ *   아니면 카카오 책 검색에서 제목이 같은 판(정상판매 먼저)을 고른다. 제목이 다른 결과만 있으면 note에 확인 필요
+ * apply: 그 CSV를 사람이 확인한 뒤(틀린 isbn은 고치거나 지운다) journals.legacy_isbn에 넣는다.
+ *   일지의 날짜(updated_at)가 바뀌지 않게 이 트랜잭션 안에서만 journals_touch 트리거를 끈다
+ */
+async function legacyIsbn() {
+  const mode = args[1];
+  if (mode === "search") return legacyIsbnSearch();
+  if (mode === "apply") return legacyIsbnApply();
+  throw new Error("npm run migrate -- legacy-isbn search | apply [--dry-run] [--prod]");
+}
+
+async function kakaoKey(): Promise<string> {
+  if (process.env.KAKAO_REST_KEY) return process.env.KAKAO_REST_KEY;
+  for (const [file, name] of [[".env.local", "KAKAO_REST_KEY"], [".env.supabase-prod", "PROD_KAKAO_REST_KEY"]]) {
+    if (existsSync(file)) {
+      const v = (await readEnvFile(path.resolve(file)))[name];
+      if (v) return v;
+    }
+  }
+  throw new Error("KAKAO_REST_KEY가 없어요 (.env.local)");
+}
+
+async function kakaoByTitle(key: string, query: string): Promise<KakaoDoc[]> {
+  const res = await fetch(`https://dapi.kakao.com/v3/search/book?target=title&size=20&query=${encodeURIComponent(query)}`, {
+    headers: { Authorization: `KakaoAK ${key}` },
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!res.ok) throw new Error(`kakao ${res.status}`);
+  return ((await res.json()) as { documents: KakaoDoc[] }).documents;
+}
+
+async function legacyIsbnSearch() {
+  const { client, target } = await dbClient();
+  await client.connect();
+  console.log(`대상 DB: ${target} (읽기만)`);
+  try {
+    // 서점 링크가 있는 요청은 backfill-isbn --all을 먼저 돌려 그 상품의 ISBN을 정확히 채운다. 여기는 그래도 남은 일지.
+    // legacy_isbn은 to_jsonb로 읽어 마이그레이션(20261207000002) 전에도 찾아볼 수 있게 한다
+    const { rows: journals } = await client.query(
+      `select j.id, to_char(c.month, 'YYYY-MM') as round, coalesce(pr.title, j.legacy_book_title) as title
+       from public.journals j join public.cycles c on c.id = j.cycle_id
+       left join public.purchase_requests pr on pr.id = j.purchase_request_id
+       where j.legacy_ref is not null and to_jsonb(j) ->> 'legacy_isbn' is null and pr.isbn is null
+       order by c.month, j.created_at`);
+    // 다른 멤버가 같은 제목으로 요청한 책의 ISBN (같은 제목에 여러 판이면 가장 많이 요청한 판)
+    const { rows: known } = await client.query(
+      "select title, isbn, count(*)::int as n from public.purchase_requests where isbn is not null group by title, isbn order by n desc");
+    const byTitle = new Map<string, { isbn: string; title: string }>();
+    for (const k of known) {
+      const key = normalizeTitle(k.title);
+      if (key && !byTitle.has(key)) byTitle.set(key, { isbn: k.isbn, title: k.title });
+    }
+
+    const key = await kakaoKey();
+    const searched = new Map<string, { doc: KakaoDoc; isbn: string; exact: boolean } | null>();
+    const lines = [LEGACY_ISBN_HEAD.join(",")];
+    const count = { club: 0, kakao: 0, check: 0, none: 0, untitled: 0 };
+    for (const j of journals) {
+      const title = (j.title ?? "").trim();
+      if (!title) {
+        count.untitled++;
+        lines.push(csvLine([j.id, j.round, "", "", "", null, null, null, null, "제목 없음"]));
+        continue;
+      }
+      const club = byTitle.get(normalizeTitle(title));
+      if (club) {
+        count.club++;
+        lines.push(csvLine([j.id, j.round, title, club.isbn, "club", club.title, null, null, null, null]));
+        continue;
+      }
+      const norm = normalizeTitle(title);
+      if (!searched.has(norm)) {
+        let hit: { doc: KakaoDoc; isbn: string; exact: boolean } | null = null;
+        try {
+          hit = pickBookByTitle(title, await kakaoByTitle(key, title));
+          // 부제까지 넣어 못 찾으면 본제목으로 한 번 더 (『』《》 같은 괄호는 검색어에서 뺀다)
+          const main = mainTitle(title).replace(/[『』《》「」〈〉"“”]/g, "").trim();
+          if ((!hit || !hit.exact) && main && main !== title) {
+            const again = pickBookByTitle(title, await kakaoByTitle(key, main));
+            if (again && (!hit || again.exact)) hit = again;
+          }
+        } catch (e) {
+          console.warn(`  카카오 검색 실패: ${title} (${e instanceof Error ? e.message : e})`);
+        }
+        searched.set(norm, hit);
+        await new Promise((ok) => setTimeout(ok, 100));
+      }
+      const hit = searched.get(norm);
+      if (!hit) {
+        count.none++;
+        lines.push(csvLine([j.id, j.round, title, "", "", null, null, null, null, "못 찾음"]));
+        continue;
+      }
+      if (hit.exact) count.kakao++;
+      else count.check++;
+      lines.push(csvLine([
+        j.id, j.round, title, hit.isbn, "kakao", hit.doc.title, hit.doc.authors.join("/"), hit.doc.publisher, hit.doc.status,
+        hit.exact ? null : "확인 필요: 제목이 달라요",
+      ]));
+    }
+    await mkdir(DATA, { recursive: true });
+    await writeFile(LEGACY_ISBN_CSV, lines.join("\n") + "\n");
+    console.log(`ISBN 없는 이관 일지 ${journals.length}편 → ${LEGACY_ISBN_CSV}`);
+    console.log(`  동아리 요청에서 ${count.club} · 카카오 제목 일치 ${count.kakao} · 확인 필요 ${count.check} · 못 찾음 ${count.none} · 제목 없음 ${count.untitled}`);
+    console.log("isbn 칸을 확인하고(틀리면 고치거나 지우기) npm run migrate -- legacy-isbn apply --dry-run → --prod");
+  } finally {
+    await client.end();
+  }
+}
+
+async function legacyIsbnApply() {
+  const dryRun = flag("dry-run") !== undefined;
+  if (!existsSync(LEGACY_ISBN_CSV)) throw new Error(`${LEGACY_ISBN_CSV} 이 없어요. 먼저 npm run migrate -- legacy-isbn search`);
+  const [head, ...rows] = parseCsv(await readFile(LEGACY_ISBN_CSV, "utf8"));
+  const col = (name: string) => head.indexOf(name);
+  const [ID, ISBN, TITLE] = [col("journal_id"), col("isbn"), col("title")];
+  if (ID < 0 || ISBN < 0) throw new Error("legacy-isbn.csv 머리줄에 journal_id·isbn 칸이 없어요");
+  const picks: { id: string; isbn: string }[] = [];
+  const bad: string[] = [];
+  for (const r of rows) {
+    if (!r[ID] || !r[ISBN]?.trim()) continue;
+    const isbn = normalizeIsbn(r[ISBN]);
+    if (isbn) picks.push({ id: r[ID], isbn });
+    else bad.push(`${r[TITLE] ?? r[ID]}: "${r[ISBN]}"`);
+  }
+  if (bad.length) throw new Error(`ISBN이 틀렸어요 (체크섬):\n  ${bad.join("\n  ")}`);
+
+  const { client, target } = await dbClient();
+  await client.connect();
+  console.log(`대상 DB: ${target}${dryRun ? " (드라이런: 끝나면 되돌림)" : ""}`);
+  try {
+    await client.query("begin");
+    await client.query("alter table public.journals disable trigger journals_touch");
+    let filled = 0;
+    for (const p of picks) {
+      // 이관 일지만, 이미 정한 ISBN은 덮지 않는다
+      const { rowCount } = await client.query(
+        "update public.journals set legacy_isbn = $2 where id = $1 and legacy_ref is not null and legacy_isbn is null", [p.id, p.isbn]);
+      filled += rowCount ?? 0;
+    }
+    await client.query("alter table public.journals enable trigger journals_touch");
+    await client.query(dryRun ? "rollback" : "commit");
+    console.log(`ISBN을 정한 일지 ${picks.length}편 중 넣음 ${filled}편${dryRun ? " (드라이런)" : ""}`);
+  } catch (e) {
+    await client.query("rollback").catch(() => {});
+    throw e;
+  } finally {
+    await client.end();
+  }
+}
+
 const command = args[0];
-const commands = { fetch: fetchTabs, members: writeMembersTemplate, import: runImport, journals: importJournals, "relink-receipts": relinkReceipts, "backfill-isbn": backfillIsbn };
+const commands = {
+  fetch: fetchTabs, members: writeMembersTemplate, import: runImport, journals: importJournals, "relink-receipts": relinkReceipts,
+  "backfill-isbn": backfillIsbn, "legacy-isbn": legacyIsbn,
+};
 const main = commands[command as keyof typeof commands];
 if (!main) {
-  console.log("사용법: npm run migrate -- fetch | members | import [--dry-run] [--prod] [--reading=YYYY-MM|none] | journals [--tab=YYYY-MM] | relink-receipts | backfill-isbn  (뒤의 셋도 --dry-run --prod)");
+  console.log("사용법: npm run migrate -- fetch | members | import [--dry-run] [--prod] [--reading=YYYY-MM|none] | journals [--tab=YYYY-MM] | relink-receipts | backfill-isbn [--all] | legacy-isbn search|apply  (뒤의 넷도 --dry-run --prod)");
   process.exit(1);
 }
 main().catch((e) => {

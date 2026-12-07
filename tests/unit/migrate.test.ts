@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildNameIndex, classifyExpense, extractSheetLinks, isCoffeeExtra, mapStatus, matchBook, normalizeTitle, parseCsv, parseJournalTab,
-  parseMembers, parseRequestTab, parseSheetDate, parseWon, resolveNames, splitName, storeOf,
+  kakaoIsbn, mainTitle, parseMembers, parseRequestTab, parseSheetDate, parseWon, pickBookByTitle, resolveNames, splitName, storeOf,
 } from "../../scripts/migrate/parse";
 
 describe("시트 값 읽기", () => {
@@ -123,6 +123,38 @@ describe("일지 제목 ↔ 신청 책", () => {
   it("여러 권 중 가장 비슷한 책", () => {
     const books = [{ title: "AI 에이전트 실행 세계 1: 원리편" }, { title: "AI 에이전트 실행 세계 2: 설계편" }];
     expect(matchBook("AI 에이전트 실행 세계 2", books)?.item).toBe(books[1]);
+  });
+});
+
+describe("이관 일지 제목 → ISBN (카카오 검색 결과 고르기)", () => {
+  const doc = (title: string, isbn: string, status = "정상판매") => ({ title, authors: ["저자"], publisher: "출판사", isbn, status });
+
+  it("제목이 같은 판 중 정상판매를 먼저 (절판·다른 책은 건너뜀)", () => {
+    const docs = [
+      doc("싯다르타 읽기", "9788937460586"),
+      doc("싯다르타", "8937460580 9788937460586", "절판"),
+      doc("싯다르타", "9788954699075"),
+    ];
+    expect(pickBookByTitle("싯다르타", docs)).toMatchObject({ isbn: "9788954699075", exact: true });
+  });
+
+  it("부제가 붙은 제목은 본제목으로도 맞춘다", () => {
+    expect(pickBookByTitle("시대예보: 경량문명의 탄생", [doc("시대예보", "9791130637037")])).toMatchObject({ isbn: "9791130637037", exact: true });
+    expect(pickBookByTitle("『어린 왕자』 — 생텍쥐페리", [doc("어린 왕자", "9788937460586")])).toMatchObject({ exact: true });
+    expect(mainTitle("망내인 - 네트워크에 사로잡힌 사람들")).toBe("망내인");
+  });
+
+  it("979 ISBN은 같이 오는 10자리를 978로 바꾸지 않고 13자리를 쓴다", () => {
+    expect(kakaoIsbn("1130637037 9791130637037")).toBe("9791130637037");
+    expect(kakaoIsbn("8937460580 9788937460586")).toBe("9788937460586");
+    expect(kakaoIsbn("8937460580")).toBe("9788937460586");
+    expect(kakaoIsbn("")).toBeUndefined();
+  });
+
+  it("제목이 같은 결과가 없으면 첫 결과를 확인 필요로, ISBN이 틀리거나 없으면 뺀다", () => {
+    expect(pickBookByTitle("마음", [doc("마음", "9788937460580"), doc("마음의 기술", "9791130689890")]))
+      .toMatchObject({ isbn: "9791130689890", exact: false });
+    expect(pickBookByTitle("마음", [doc("마음", "")])).toBeNull();
   });
 });
 

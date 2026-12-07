@@ -1,4 +1,5 @@
 // 시트 CSV → 이관 데이터. DB를 모르는 순수 함수만 둔다 (tests/unit/migrate.test.ts)
+import { normalizeIsbn } from "../../src/lib/books/extract";
 import { parseStoreUrl } from "../../src/lib/books/parse-store-url";
 
 export type Store = "yes24" | "kyobo" | "other";
@@ -299,6 +300,42 @@ export function titleScore(a: string, b: string): number {
 // 0.5로 두면 같은 시리즈의 다른 책("그림으로 이해하는 네트워크 용어" ↔ "…네트워크 구조와 기술" 0.76),
 // 다른 권("1Q84 Ⅰ" ↔ "1Q84 2" 0.75)까지 붙는다. 표기 차이(아키텍처/아키텍쳐 0.85, 집밥 테라피/집밥테라피 0.84)는 0.8 위
 export const MATCH_THRESHOLD = 0.8;
+
+// ───────── 이관 일지 제목 → ISBN (모두의 일지 표지) ─────────
+
+/** 카카오 책 검색 결과에서 쓰는 필드. isbn은 "10자리 13자리"처럼 공백으로 이어서 온다 */
+export type KakaoDoc = { title: string; authors: string[]; publisher: string; isbn: string; status: string };
+
+/** 부제(":" 또는 " - "·" — " 뒤)를 뗀 본제목. "『어린 왕자』 — 생텍쥐페리" → "『어린 왕자』" */
+export const mainTitle = (s: string) => s.split(/[:：]|\s[-–—]\s/)[0].trim();
+
+/** 제목 비교 키 두 개: 전체, 본제목 */
+const titleKeys = (s: string) => [normalizeTitle(s), normalizeTitle(mainTitle(s))].filter((k) => k.length >= 2);
+
+/**
+ * 카카오 isbn 칸("10자리 13자리")의 ISBN-13. 13자리를 먼저 쓴다:
+ * 979로 시작하는 한국 ISBN도 10자리를 함께 주는데, 그 10자리를 978로 바꾸면 없는 번호가 된다
+ */
+export function kakaoIsbn(field: string): string | undefined {
+  const parts = field.split(/\s+/).filter(Boolean);
+  const thirteen = parts.filter((v) => v.replace(/[^0-9Xx]/g, "").length === 13);
+  return (thirteen.length ? thirteen : parts).map((v) => normalizeIsbn(v)).find(Boolean);
+}
+
+/**
+ * 제목으로 찾은 책들 중 하나를 고른다. 제목이 같은 판(전체나 본제목이 normalizeTitle로 같음) 중 정상판매를 먼저,
+ * 같은 판이 없으면 첫 결과를 exact: false로 (사람이 확인할 것). ISBN이 없거나 틀린 결과는 뺀다
+ */
+export function pickBookByTitle(title: string, docs: KakaoDoc[]): { doc: KakaoDoc; isbn: string; exact: boolean } | null {
+  const withIsbn = docs
+    .map((doc) => ({ doc, isbn: kakaoIsbn(doc.isbn) }))
+    .filter((x): x is { doc: KakaoDoc; isbn: string } => !!x.isbn);
+  const ours = titleKeys(title);
+  const same = withIsbn.filter((x) => titleKeys(x.doc.title).some((k) => ours.includes(k)));
+  const pick = same.find((x) => x.doc.status === "정상판매") ?? same[0];
+  if (pick) return { ...pick, exact: true };
+  return withIsbn[0] ? { ...withIsbn[0], exact: false } : null;
+}
 
 /** 일지 제목과 가장 비슷한 신청 책. 기준 미만이면 null (원본 제목만 보존) */
 export function matchBook<T extends { title: string }>(title: string, candidates: T[]): { item: T; score: number } | null {

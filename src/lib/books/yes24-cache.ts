@@ -122,8 +122,31 @@ export async function yes24ByIsbns(
   return out;
 }
 
-/** 아직 yes24에 물어본 적 없는 책만 채운다 (모두의 일지 표지: 화면을 그린 뒤 after로) */
-export async function fillMissingYes24(isbns: (string | null | undefined)[], max = 20): Promise<void> {
-  if (!yes24Enabled()) return;
-  await yes24ByIsbns(isbns, { ttlMs: Number.POSITIVE_INFINITY, max });
+/** 모두의 일지가 표지를 받아 오느라 기다리는 최대 시간. 한 번에 20권이면 초당 8건씩 세 묶음이라 2초 남짓 */
+export const COVER_WAIT_MS = 2500;
+
+/**
+ * 모두의 일지 표지: 저장된 값을 읽고, 아직 yes24에 물어본 적 없는 책은 그 자리에서 받아 온다 (최대 max권).
+ * waitMs 안에 다 못 받으면 그때까지 저장된 것만 돌려주고, 아직 받는 중인 일은 rest로 넘긴다.
+ * 화면은 rest를 after로 마저 끝내 다음에 보이게 한다 (같은 책을 두 번 묻지 않도록 새로 시작하지 않고 이어서)
+ */
+export async function yes24CoversWithin(
+  isbns: (string | null | undefined)[],
+  waitMs = COVER_WAIT_MS,
+  max = 20,
+): Promise<{ covers: Map<string, Yes24Cached>; rest: Promise<void> | null }> {
+  const work = yes24ByIsbns(isbns, { ttlMs: Number.POSITIVE_INFINITY, max });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), waitMs);
+  });
+  const done = await Promise.race([work, late]);
+  clearTimeout(timer);
+  if (done) return { covers: done, rest: null };
+  const rest = work.then(
+    () => undefined,
+    (e) => console.warn("[yes24] cover fill failed", e instanceof Error ? e.message : e),
+  );
+  // 기다리는 동안 저장된 책까지 다시 읽는다
+  return { covers: await yes24ByIsbns(isbns), rest };
 }
