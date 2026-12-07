@@ -5,9 +5,12 @@ import { Receipts } from "@/components/receipts";
 import { RoundPicker } from "@/components/round-picker";
 import { requireAdminView } from "@/lib/auth";
 import { buyLink, STORE_NAME, type Store } from "@/lib/books/parse-store-url";
+import { yes24Enabled } from "@/lib/books/yes24";
+import { priceNote, statusWarning } from "@/lib/books/yes24-book";
+import { PRICE_TTL_MS, yes24ByIsbns, type Yes24Cached } from "@/lib/books/yes24-cache";
 import { bundlesForCycle, findByKey, listCycles, openCycles, photoChecks, readingCycle, unassignedRequests, type BundleView } from "@/lib/data";
-import { kstToday, md, roundKey, roundLabel, won } from "@/lib/format";
-import { CancelItem, CartDropZone, CartPanel, DeliverButton, OpenAllLinks, RemoveItem, ResendButton, RevertButton } from "./bundle-controls";
+import { kstTime, kstToday, md, roundKey, roundLabel, won } from "@/lib/format";
+import { CancelItem, CartDropZone, CartPanel, DeliverButton, OpenAllLinks, RefreshPrices, RemoveItem, ResendButton, RevertButton } from "./bundle-controls";
 import { UnassignedPanel, type CartBundle, type WaitingPerson } from "./unassigned-panel";
 
 export const metadata: Metadata = { title: "주문·배송" };
@@ -69,9 +72,25 @@ function LegacyBundleCard({ b, cycleKey }: { b: BundleView; cycleKey: string }) 
   );
 }
 
-/** photoPending: 활동 사진 체크 전인 사람. 체크를 풀기 전에 담긴 책은 줄에 "사진 아직"으로 보인다 (자동으로 빼지 않음) */
-function BundleCard({ b, cycleId, cycleKey, round, photoPending }: {
-  b: BundleView; cycleId: string; cycleKey: string; round: string; photoPending: Set<string>;
+/** 주문·배송 줄의 지금 yes24 가격·판매 상태 (오르면 빨강, 품절·예약판매는 경고) */
+function Yes24Line({ price, info, cross }: { price: number; info: Yes24Cached | undefined; cross: boolean }) {
+  const note = priceNote(price, info, cross);
+  const warn = statusWarning(info);
+  if (!note && !warn) return null;
+  return (
+    <>
+      {warn && <span className="mark warn">{warn}</span>}
+      {note && <span className={`yn-${note.tone}`}>{note.text}</span>}
+    </>
+  );
+}
+
+/**
+ * photoPending: 활동 사진 체크 전인 사람. 체크를 풀기 전에 담긴 책은 줄에 "사진 아직"으로 보인다 (자동으로 빼지 않음).
+ * yes24: 책의 yes24 정보 (ISBN별). 장바구니 yes24 묶음은 지금 가격·판매 상태를, 교보 요청은 yes24 상품 페이지를 보여 준다
+ */
+function BundleCard({ b, cycleId, cycleKey, round, photoPending, yes24 }: {
+  b: BundleView; cycleId: string; cycleKey: string; round: string; photoPending: Set<string>; yes24: Map<string, Yes24Cached>;
 }) {
   if (b.is_legacy && b.item_count === 0) return <LegacyBundleCard b={b} cycleKey={cycleKey} />;
   const label = bundleLabel(b);
@@ -82,7 +101,14 @@ function BundleCard({ b, cycleId, cycleKey, round, photoPending }: {
   const base = { bundleId: b.id, cycleId, round, label, names, count: active.length };
   const books = active.map((i) => ({ name: i.member_name, title: i.title }));
   const buyStore = b.store === "other" ? null : b.store;
-  const cartLinks = b.status === "cart" && buyStore ? active.map((i) => buyLink(i, buyStore)) : [];
+  // 장바구니 단계의 yes24 묶음만 지금 가격을 본다 (교보는 API가 없고, 주문한 뒤에는 볼 필요가 없다)
+  const live = b.status === "cart" && b.store === "yes24";
+  const infoOf = (i: { isbn: string | null }) => (live && i.isbn ? yes24.get(i.isbn) : undefined);
+  const linkOf = (i: BundleView["items"][number]) => ({ ...i, yes24Link: i.isbn ? yes24.get(i.isbn)?.link : null });
+  const cartLinks = b.status === "cart" && buyStore ? active.map((i) => buyLink(linkOf(i), buyStore)) : [];
+  const infos = active.map((i) => infoOf(i)).filter((x): x is Yes24Cached => !!x);
+  const estimate = active.reduce((a, i) => a + (infoOf(i)?.price ?? i.price), 0);
+  const oldest = infos.map((x) => x.checkedAt).filter((x): x is string => !!x).sort()[0];
   const searches = cartLinks.filter((l) => l.kind === "search").length;
 
   const head = (
@@ -96,8 +122,10 @@ function BundleCard({ b, cycleId, cycleKey, round, photoPending }: {
     <div className="bundle-body">
       <ul className="bk-rows">
         {b.items.map((i) => {
-          const buy = buyStore && i.store !== buyStore ? buyLink(i, buyStore) : null;
+          const buy = buyStore && i.store !== buyStore ? buyLink(linkOf(i), buyStore) : null;
           const cancelled = i.status === "cancelled";
+          const now = cancelled ? undefined : infoOf(i);
+          const crossStore = i.store !== b.store;
           const flag = !cancelled && photoPending.has(i.member_id);
           return (
             <li key={i.id} className={cancelled ? "is-cancelled" : flag ? "is-flag" : undefined}>
@@ -109,7 +137,7 @@ function BundleCard({ b, cycleId, cycleKey, round, photoPending }: {
                     {b.status === "cart" && <span className="muted">빼면 사진 대기로 돌아가요</span>}
                   </span>
                 )}
-                {i.store !== b.store && (
+                {crossStore && (
                   <span className="x">
                     <span className="xstore">{STORE_NAME[i.store]} 요청 → {STORE_NAME[b.store]} 구매</span>
                     {buy && (
@@ -117,7 +145,11 @@ function BundleCard({ b, cycleId, cycleKey, round, photoPending }: {
                         {STORE_NAME[b.store]}{buy.kind === "product" ? " 상품 페이지" : "에서 찾기"}
                       </a>
                     )}
+                    <Yes24Line price={i.price} info={now} cross />
                   </span>
+                )}
+                {!crossStore && now && (priceNote(i.price, now) || statusWarning(now)) && (
+                  <span className="x"><Yes24Line price={i.price} info={now} cross={false} /></span>
                 )}
               </span>
               <span className="bk-who">{i.member_name}</span>
@@ -142,6 +174,18 @@ function BundleCard({ b, cycleId, cycleKey, round, photoPending }: {
 
       {b.status === "cart" ? (
         <>
+          {live && infos.length > 0 && (
+            <div className="bk-now">
+              <span>
+                지금 yes24 가격으로 <b>{won(estimate)}원</b>
+                {estimate === b.request_total ? " · 요청액과 같아요" : (
+                  <> · 요청액보다 <span className={estimate > b.request_total ? "yn-up" : "yn-down"}>{estimate > b.request_total ? "+" : "−"}{won(Math.abs(estimate - b.request_total))}원</span></>
+                )}
+                {oldest && <span className="t-cap">{kstTime(oldest)} 확인{infos.some((x) => x.stale) ? " · 일부는 확인 못 함" : ""}</span>}
+              </span>
+              <RefreshPrices isbns={infos.map((x) => x.isbn)} />
+            </div>
+          )}
           {cartLinks.length > 0 && (
             <OpenAllLinks
               links={cartLinks.map((l) => l.href)}
@@ -149,7 +193,7 @@ function BundleCard({ b, cycleId, cycleKey, round, photoPending }: {
             />
           )}
           <Receipts owner={{ kind: "bundle", id: b.id, cycleKey }} receipts={b.receipts} label="영수증·주문 내역" />
-          <CartPanel base={base} books={books} requestTotal={b.request_total} receipts={b.receipts} />
+          <CartPanel base={base} books={books} requestTotal={b.request_total} receipts={b.receipts} estimate={live && infos.length ? estimate : undefined} />
         </>
       ) : (
         <>
@@ -212,6 +256,17 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     p.total += r.price;
   }
   waiting.sort((a, b) => a.name.localeCompare(b.name, "ko"));
+  // yes24 지금 가격·판매 상태·상품 페이지: 묶을 요청 + 장바구니 묶음의 책. 1시간 안에 받은 값은 다시 묻지 않는다
+  const yes24 = yes24Enabled()
+    ? await yes24ByIsbns(
+        [...ready, ...bundles.filter((b) => b.status === "cart").flatMap((b) => b.items)].map((r) => r.isbn),
+        { ttlMs: PRICE_TTL_MS },
+      )
+    : new Map<string, Yes24Cached>();
+  const yes24Of = (isbn: string | null) => {
+    const x = isbn ? yes24.get(isbn) : undefined;
+    return x ? { price: x.price, status: x.status, checkedAt: x.checkedAt, stale: x.stale, link: x.link } : null;
+  };
   const cycleKey = roundKey(cycle.month);
   const round = roundLabel(cycle.month, today);
   const stores = ["yes24", "kyobo"] as const;
@@ -242,7 +297,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <UnassignedPanel
           key={cycle.id}
           cycleId={cycle.id}
-          items={ready.map((r) => ({ id: r.id, title: r.title, member_name: r.member_name, price: r.price, store: r.store as Store, url: r.url, isbn: r.isbn }))}
+          items={ready.map((r) => ({ id: r.id, title: r.title, member_name: r.member_name, price: r.price, store: r.store as Store, url: r.url, isbn: r.isbn, yes24: yes24Of(r.isbn) }))}
           waiting={waiting}
           checkedCount={checks.size - photoPending.size}
           photosHref={`/admin/photos?round=${cycleKey}`}
@@ -251,7 +306,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         />
         <section className="bundles" aria-label="묶음 목록">
           {sorted.length ? (
-            sorted.map((b) => <BundleCard key={b.id} b={b} cycleId={cycle.id} cycleKey={cycleKey} round={round} photoPending={photoPending} />)
+            sorted.map((b) => <BundleCard key={b.id} b={b} cycleId={cycle.id} cycleKey={cycleKey} round={round} photoPending={photoPending} yes24={yes24} />)
           ) : (
             <div className="empty"><strong>아직 묶음이 없어요</strong><p>왼쪽에서 요청을 골라 묶음에 담아 보세요.</p></div>
           )}

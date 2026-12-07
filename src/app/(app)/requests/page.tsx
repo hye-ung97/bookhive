@@ -5,6 +5,7 @@ import { Icon } from "@/components/icon";
 import { ViewOnlyBar } from "@/components/view-only";
 import { requireMe } from "@/lib/auth";
 import { STORE_NAME, type Store } from "@/lib/books/parse-store-url";
+import { yes24Enabled } from "@/lib/books/yes24";
 import { getMyRequest, listCycles, myBudgets, myPhotoCycles, openCycles, readingCycle, requestsForCycle } from "@/lib/data";
 import { kstToday, md, roundKey, roundLabel, won } from "@/lib/format";
 import type { RequestRow } from "@/lib/types";
@@ -67,11 +68,15 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
     };
   });
   const mine = await Promise.all(open.map((c) => requestsForCycle(c.id, me.id)));
+  // 링크로 요청하기(아래 폼)는 그대로, yes24 추천에서 골라 요청하는 길을 하나 더
+  const discover = yes24Enabled() && (
+    <Link className="btn" href="/requests/discover"><Icon name="book" />뭐 읽지? 추천 보기</Link>
+  );
 
   if (!open.length) {
     return (
       <>
-        <div className="page-head"><h1 className="t-title">책 요청</h1></div>
+        <div className="page-head"><h1 className="t-title">책 요청</h1>{discover}</div>
         <div className="empty">
           <strong>지금 요청을 받는 회차가 없어요</strong>
           <p>총무가 다음 회차를 열면 알려 드려요.</p>
@@ -93,6 +98,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
             </p>
           )}
         </div>
+        {discover}
       </div>
       <ViewOnlyBar />
       <p className="note">
@@ -107,7 +113,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
       )}
 
       <div className="split">
-        <RequestForm key={editing?.id ?? "new"} cycles={formCycles} initialCycleKey={sp.cycle} editing={editing} />
+        <RequestForm key={editing?.id ?? "new"} cycles={formCycles} initialCycleKey={sp.cycle} editing={editing} discover={Boolean(discover)} />
         <div className="rq-mine">
           {open.map((c, i) => {
             const b = budgets.get(c.id);

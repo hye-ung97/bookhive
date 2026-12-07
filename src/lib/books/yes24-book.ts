@@ -1,0 +1,124 @@
+// yes24 Open API 응답을 화면에서 쓰는 모양으로 바꾸는 순수 함수 (클라이언트·서버·테스트 공용)
+import { won } from "../format";
+import { normalizeIsbn } from "./extract";
+
+/** yes24 상품 응답(goods·category API의 items[])에서 쓰는 필드만 */
+export type Yes24RawItem = {
+  itemId: number;
+  title: string;
+  author?: string | null;
+  publisher?: string | null;
+  isbn13?: string | null;
+  shopPrice?: number | null;
+  salePrice?: number | null;
+  itemStatus?: string | null;
+  adultYn?: string | null;
+  cover?: string | null;
+  link?: string | null;
+  publishDate?: string | null;
+};
+
+export type Yes24Book = {
+  itemId: number;
+  title: string;
+  /** "무라카미 하루키 저/홍은주 역" 그대로 */
+  author: string;
+  publisher: string;
+  isbn: string | null;
+  /** 정가 */
+  listPrice: number;
+  /** 판매가 (구매 요청 금액 기준) */
+  price: number;
+  /** 판매중 · 예약판매 · 품절 · 절판 … */
+  status: string;
+  adult: boolean;
+  cover: string | null;
+  link: string;
+};
+
+export const yes24ProductUrl = (itemId: number | string) => `https://www.yes24.com/product/goods/${itemId}`;
+
+export function toYes24Book(raw: Yes24RawItem): Yes24Book {
+  const price = Number(raw.salePrice) || Number(raw.shopPrice) || 0;
+  return {
+    itemId: raw.itemId,
+    title: (raw.title ?? "").trim(),
+    author: (raw.author ?? "").trim(),
+    publisher: (raw.publisher ?? "").trim(),
+    isbn: normalizeIsbn(raw.isbn13) ?? null,
+    listPrice: Number(raw.shopPrice) || price,
+    price,
+    status: (raw.itemStatus ?? "").trim(),
+    adult: raw.adultYn === "Y",
+    cover: raw.cover || null,
+    link: raw.link || yes24ProductUrl(raw.itemId),
+  };
+}
+
+/** 지금 살 수 있는 상태. 예약판매도 주문은 된다 (도착이 늦을 뿐) */
+export const BUYABLE_STATUS = new Set(["판매중", "예약판매"]);
+
+/** 뭐 읽지? 목록에 보여 줄 책: 성인 도서·품절·절판은 뺀다 */
+export const isListable = (b: Pick<Yes24Book, "adult" | "status" | "price">) => !b.adult && BUYABLE_STATUS.has(b.status) && b.price > 0;
+
+const ROLE = /\s*(저|지음|글|편|편저|엮음|원작|공저|외)\s*$/;
+
+/** 카드·요청에 쓸 저자 한 줄: "무라카미 하루키 저/홍은주 역" → "무라카미 하루키", "김채원,남의현 저" → "김채원 외" */
+export function shortAuthor(author: string | null | undefined): string {
+  const first = (author ?? "").split("/")[0].replace(ROLE, "").trim();
+  const names = first.split(",").map((s) => s.trim()).filter(Boolean);
+  if (!names.length) return "";
+  return names.length > 1 ? `${names[0]} 외` : names[0];
+}
+
+/** 작은 자리에 쓰는 표지: yes24 표지 주소의 크기(/L)를 /M으로 (다른 주소는 그대로) */
+export const coverAt = (cover: string | null | undefined, size: "L" | "M") =>
+  cover ? cover.replace(/(\/goods\/\d+)\/L$/, `$1/${size}`) : null;
+
+export type CardState =
+  | { kind: "ok" }
+  | { kind: "mine" }
+  | { kind: "over"; by: number }
+  | { kind: "over_limit"; budget: number }
+  | { kind: "no_cycle" }
+  | { kind: "locked" };
+
+/**
+ * 뭐 읽지? 카드 아래쪽: 구매 요청 폼·DB(create_request)와 같은 기준으로 지금 요청할 수 있는지.
+ * - mine: 이 회차에 같은 ISBN으로 요청한 책 (취소 제외) — purchase_requests_no_dup_isbn과 같은 기준
+ * - over_limit: 한 권이 1인 한도 자체를 넘음, over: 남은 금액(한도 − 요청 − 커피 예약)보다 비쌈
+ */
+export function cardState(
+  book: { isbn: string | null; price: number },
+  ctx: { cycle: { budget: number; remaining: number } | null; canRequest: boolean; requestedIsbns: ReadonlySet<string> },
+): CardState {
+  if (book.isbn && ctx.requestedIsbns.has(book.isbn)) return { kind: "mine" };
+  if (!ctx.cycle) return { kind: "no_cycle" };
+  if (!ctx.canRequest) return { kind: "locked" };
+  if (book.price > ctx.cycle.budget) return { kind: "over_limit", budget: ctx.cycle.budget };
+  if (book.price > ctx.cycle.remaining) return { kind: "over", by: book.price - ctx.cycle.remaining };
+  return { kind: "ok" };
+}
+
+export type Yes24Now = { price: number | null; status: string | null; checkedAt: string | null; stale: boolean };
+
+export type PriceNote = { tone: "up" | "down" | "muted"; text: string };
+
+const signed = (n: number) => `${n > 0 ? "+" : "−"}${won(Math.abs(n))}`;
+
+/**
+ * 주문·배송의 책 줄에 붙는 "지금 yes24 가격". 요청 금액과 같으면 표시하지 않는다.
+ * 다른 서점 요청(cross)은 yes24에서 사는 값이라 같아도 보여 준다. 못 받아 온 값(stale)은 회색으로
+ */
+export function priceNote(requested: number, now: Yes24Now | null | undefined, cross = false): PriceNote | null {
+  if (!now?.price) return null;
+  const label = cross ? "yes24" : "지금";
+  if (now.stale) return { tone: "muted", text: `가격 확인 못 함 · 마지막 값 ${won(now.price)}원` };
+  const diff = now.price - requested;
+  if (diff === 0) return cross ? { tone: "muted", text: `${label} ${won(now.price)}원 · 같아요` } : null;
+  return { tone: diff > 0 ? "up" : "down", text: `${label} ${won(now.price)}원 (${signed(diff)})` };
+}
+
+/** 판매중이 아니면 줄에 띄울 경고 (예약판매도 도착이 늦어 알린다) */
+export const statusWarning = (now: Yes24Now | null | undefined) =>
+  now?.status && now.status !== "판매중" ? `yes24 ${now.status}` : null;

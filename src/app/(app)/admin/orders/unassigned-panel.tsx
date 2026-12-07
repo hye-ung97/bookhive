@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { Icon } from "@/components/icon";
 import { useViewOnly } from "@/components/view-only";
 import { buyLink, STORE_NAME, type Store } from "@/lib/books/parse-store-url";
+import { priceNote, statusWarning, type Yes24Now } from "@/lib/books/yes24-book";
 import { won } from "@/lib/format";
 import { addToBundle, putIntoBundles, type ActionState } from "./actions";
 import { REQUEST_DRAG } from "./bundle-controls";
@@ -17,6 +18,8 @@ export type UnassignedItem = {
   store: Store;
   url: string | null;
   isbn: string | null;
+  /** yes24 지금 가격·판매 상태·상품 페이지 (ISBN으로 찾음, 1시간 캐시). 없으면 null */
+  yes24: (Yes24Now & { link: string | null }) | null;
 };
 
 /** 담을 곳 후보가 되는 장바구니 묶음 */
@@ -124,7 +127,10 @@ export function UnassignedPanel({
               </div>
               {list.map((i) => {
                 const at = buyAt(i);
-                const buy = at !== i.store ? buyLink(i, at) : null;
+                const buy = at !== i.store ? buyLink({ ...i, yes24Link: i.yes24?.link }, at) : null;
+                // yes24에서 살 책만 지금 yes24 가격·판매 상태를 보여 준다
+                const note = at === "yes24" ? priceNote(i.price, i.yes24, i.store !== "yes24") : null;
+                const warn = at === "yes24" ? statusWarning(i.yes24) : null;
                 return (
                   <div key={i.id} className="un-item" draggable={!viewOnly}
                     onDragStart={(e) => {
@@ -147,6 +153,14 @@ export function UnassignedPanel({
                           </a></>
                         )}
                       </span>
+                      {(note || warn) && (
+                        <span className="un-now">
+                          {warn && <span className="mark warn">{warn}</span>}
+                          {warn && i.yes24?.status !== "예약판매" && <span className="yn-muted">담기 전에 {i.member_name} 님에게 알려 주세요</span>}
+                          {warn && i.yes24?.status === "예약판매" && <span className="yn-muted">도착이 늦을 수 있어요</span>}
+                          {note && <span className={`yn-${note.tone}`}>{note.text}</span>}
+                        </span>
+                      )}
                     </span>
                     <span className="p">{won(i.price)}</span>
                   </div>

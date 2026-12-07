@@ -8,7 +8,8 @@ import { kstToday, won } from "@/lib/format";
 import { deliveryNoticeText, deliveryThreadText, ORDER_THREAD_BUTTON, orderNoticeText, orderThreadText } from "@/lib/notice-text";
 import type { ReceiptView } from "@/lib/receipts";
 import {
-  addToBundle, cancelBundleItem, dissolveBundle, markDelivered, markOrdered, removeFromBundle, resendNotice, revertBundle, type ActionState,
+  addToBundle, cancelBundleItem, dissolveBundle, markDelivered, markOrdered, refreshYes24Prices, removeFromBundle, resendNotice, revertBundle,
+  type ActionState,
 } from "./actions";
 
 /** 미배정 요청을 끌 때 싣는 데이터 형식 (요청 id 배열 JSON). dataTransfer.types가 소문자로 바뀌어서 소문자로 */
@@ -169,8 +170,25 @@ function AttachPicker({ receipts, attached, setAttached, empty }: {
  * 장바구니 단계: 주문일·도착 예정일·실결제액 입력 → 확인창에서 Slack 주문완료 공지 미리보기 후 처리.
  * books: 스레드 미리보기용 책 목록 (실제 공지의 목록은 서버가 묶음 데이터로 다시 만든다)
  */
-export function CartPanel({ base, books, requestTotal, receipts }: {
-  base: NoticeBase; books: { name: string; title: string }[]; requestTotal: number; receipts: ReceiptView[];
+/** 장바구니 yes24 묶음: 책들의 yes24 가격·판매 상태를 지금 다시 받기 (1시간 캐시를 건너뛴다) */
+export function RefreshPrices({ isbns }: { isbns: string[] }) {
+  const viewOnly = useViewOnly();
+  const [state, setState] = useState<ActionState>(null);
+  const [pending, start] = useTransition();
+  return (
+    <span className="row-gap">
+      <button className="btn btn-sm" type="button" disabled={viewOnly || pending}
+        onClick={() => start(async () => setState(await refreshYes24Prices(isbns)))}>
+        <Icon name="history" />{pending ? "확인하는 중…" : "가격 다시 확인"}
+      </button>
+      {state && !state.ok && <span className="msg msg-err" role="status">{state.message}</span>}
+    </span>
+  );
+}
+
+/** estimate: 지금 yes24 가격으로 계산한 예상 결제액 (yes24 장바구니 묶음만) */
+export function CartPanel({ base, books, requestTotal, receipts, estimate }: {
+  base: NoticeBase; books: { name: string; title: string }[]; requestTotal: number; receipts: ReceiptView[]; estimate?: number;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [orderedAt, setOrderedAt] = useState(kstToday());
@@ -211,7 +229,7 @@ export function CartPanel({ base, books, requestTotal, receipts }: {
           <div className="field">
             <label className="label" htmlFor={`paid-${base.bundleId}`}>실결제액</label>
             <div className="input-unit">
-              <input className="input" id={`paid-${base.bundleId}`} form={formId} name="paid" inputMode="numeric" placeholder={won(requestTotal)}
+              <input className="input" id={`paid-${base.bundleId}`} form={formId} name="paid" inputMode="numeric" placeholder={won(estimate ?? requestTotal)}
                 value={paid ? won(Number(paid)) : ""} onChange={(e) => setPaid(e.target.value.replace(/[^\d]/g, "").slice(0, 8))} />
               <span>원</span>
             </div>
@@ -221,7 +239,12 @@ export function CartPanel({ base, books, requestTotal, receipts }: {
                   : `요청액보다 ${won(Math.abs(Number(paid) - requestTotal))}원 ${Number(paid) > requestTotal ? "많아요" : "적어요"}`}
               </span>
             ) : requestTotal > 0 && (
-              <button className="link" type="button" style={{ justifySelf: "start" }} onClick={() => setPaid(String(requestTotal))}>요청액 그대로 입력</button>
+              <span className="row-gap" style={{ gap: "4px 12px" }}>
+                <button className="link" type="button" onClick={() => setPaid(String(requestTotal))}>요청액 그대로 입력</button>
+                {estimate !== undefined && estimate !== requestTotal && (
+                  <button className="link" type="button" onClick={() => setPaid(String(estimate))}>지금 yes24 가격 {won(estimate)}원 입력</button>
+                )}
+              </span>
             )}
           </div>
         </div>

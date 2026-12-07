@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
+import { yes24Categories } from "@/lib/books/yes24";
 import { toUserMessage } from "@/lib/errors";
 import { hasBlank } from "@/lib/notice-text";
 import { sendNotice } from "@/lib/notify";
@@ -99,4 +100,26 @@ export async function createCycle(_prev: ActionState, formData: FormData): Promi
   if (error) return { ok: false, message: toUserMessage(error) };
   revalidatePath("/", "layout");
   redirect(`/admin/settings?round=${month}&created=1`);
+}
+
+/**
+ * 뭐 읽지? 추천 분야 저장 (모든 회차 공통). 고른 분야 번호만 받고, 이름·순서는 yes24 분야 목록에서 다시 가져온다
+ * (화면이 보낸 이름은 믿지 않는다). 순서는 yes24 목록 순서
+ */
+export async function saveDiscoverCategories(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const picked = new Set(formData.getAll("cat").map(String));
+  let all;
+  try {
+    all = await yes24Categories();
+  } catch {
+    return { ok: false, message: "yes24 분야 목록을 받지 못했어요. 잠시 후 다시 저장해 주세요." };
+  }
+  const categories = all.filter((c) => picked.has(c.id)).map((c) => ({ id: c.id, name: c.name }));
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_set_discover_categories", { p_categories: categories });
+  if (error) return { ok: false, message: toUserMessage(error) };
+  revalidatePath("/admin/settings");
+  revalidatePath("/requests/discover");
+  return { ok: true, message: categories.length ? `추천 분야 ${categories.length}개를 저장했어요` : "추천 분야를 모두 뺐어요. 뭐 읽지?에 추천이 나오지 않아요" };
 }

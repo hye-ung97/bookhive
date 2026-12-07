@@ -61,18 +61,22 @@ export function storeSearchUrl(store: Store, query: string): string {
     : `https://www.yes24.com/Product/Search?domain=BOOK&query=${q}`;
 }
 
-/** 교보 옛 상품 주소는 ISBN(barcode)을 받아 새 상품 페이지로 308 이동시킨다. yes24에는 이런 주소가 없다 */
+/** 교보 옛 상품 주소는 ISBN(barcode)을 받아 새 상품 페이지로 308 이동시킨다. yes24는 Open API로 ISBN → 상품 페이지를 찾는다 */
 export const kyoboIsbnUrl = (isbn: string) => `https://www.kyobobook.co.kr/product/detailViewKor.laf?barcode=${isbn}`;
 
 export type BuyLink = { href: string; kind: "product" | "search" };
 
-/** 실제로 살 서점(buyStore)에서 이 요청을 장바구니에 담을 링크. product는 상품 페이지, search는 검색 결과 */
+/**
+ * 실제로 살 서점(buyStore)에서 이 요청을 장바구니에 담을 링크. product는 상품 페이지, search는 검색 결과.
+ * yes24Link: ISBN으로 yes24 Open API에서 찾은 상품 페이지 (교보 요청을 yes24에서 살 때 검색 결과 대신)
+ */
 export function buyLink(
-  item: { store: Store | "other"; url: string | null; isbn: string | null; title: string },
+  item: { store: Store | "other"; url: string | null; isbn: string | null; title: string; yes24Link?: string | null },
   buyStore: Store,
 ): BuyLink {
   if (item.store === buyStore && item.url) return { href: item.url, kind: "product" };
   // url이 없는 같은 서점 요청(시트 이관 등)도 ISBN이 있으면 검색보다 상품 페이지가 낫다
   if (buyStore === "kyobo" && item.isbn) return { href: kyoboIsbnUrl(item.isbn), kind: "product" };
+  if (buyStore === "yes24" && item.yes24Link) return { href: item.yes24Link, kind: "product" };
   return { href: storeSearchUrl(buyStore, item.isbn ?? item.title), kind: "search" };
 }

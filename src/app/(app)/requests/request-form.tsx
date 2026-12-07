@@ -30,7 +30,13 @@ const LOOKUP_ERROR: Partial<Record<Lookup, string>> = {
   NOT_PRODUCT_PAGE: "책 상세 페이지 링크를 넣어 주세요. 검색 결과나 메인 페이지 링크는 안 돼요.",
 };
 
-export function RequestForm({ cycles, initialCycleKey, editing }: { cycles: FormCycle[]; initialCycleKey?: string; editing: Editing | null }) {
+export function RequestForm({ cycles, initialCycleKey, editing, discover = false }: {
+  cycles: FormCycle[];
+  initialCycleKey?: string;
+  editing: Editing | null;
+  /** 위에 [뭐 읽지? 추천 보기]가 있으면 링크 칸 안내에 한 줄 더 */
+  discover?: boolean;
+}) {
   const [cycleId, setCycleId] = useState(
     editing?.cycleId ?? (cycles.length === 1 ? cycles[0].id : (cycles.find((c) => c.key === initialCycleKey)?.id ?? "")),
   );
@@ -159,7 +165,11 @@ export function RequestForm({ cycles, initialCycleKey, editing }: { cycles: Form
               aria-describedby="url-msg"
             />
             <div id="url-msg" aria-live="polite">
-              {lookup === "idle" && <p className="hint">링크를 붙여넣으면 서점·제목·금액을 자동으로 채워요.</p>}
+              {lookup === "idle" && (
+                <p className="hint">
+                  링크를 붙여넣으면 서점·제목·금액을 자동으로 채워요.{discover && " 링크가 없으면 위 [뭐 읽지?]에서 골라도 돼요."}
+                </p>
+              )}
               {lookup === "loading" && <p className="msg msg-info"><Icon name="history" />책 정보를 불러오는 중…</p>}
               {lookup === "filled" && !editing && <p className="msg msg-ok"><Icon name="checkc" />{store && STORE_NAME[store]} · 정보를 채웠어요. 제목과 금액을 확인해 주세요.</p>}
               {lookup === "failed" && <p className="msg msg-info"><Icon name="info" />{store && STORE_NAME[store]} 링크예요. 정보를 못 가져와서 제목과 금액을 직접 입력해 주세요.</p>}

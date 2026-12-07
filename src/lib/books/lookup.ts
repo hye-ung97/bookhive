@@ -2,6 +2,9 @@ import "server-only";
 import { createAdminClient } from "../supabase/admin";
 import { BROWSER_HEADERS, extractKyobo, extractYes24, normalizeIsbn, type Extracted } from "./extract";
 import { parseStoreUrl, type Store } from "./parse-store-url";
+import { yes24Enabled, yes24Item } from "./yes24";
+import { shortAuthor } from "./yes24-book";
+import { saveYes24Book } from "./yes24-cache";
 
 export type LookupResult = {
   store: Store;
@@ -35,6 +38,20 @@ async function fetchStorePage(store: Store, url: string): Promise<{ data: Extrac
     return { data: store === "yes24" ? extractYes24(html) : extractKyobo(html) };
   } catch (e) {
     return { data: {}, warning: e instanceof Error && e.name === "TimeoutError" ? "TIMEOUT" : "STORE_BLOCKED" };
+  }
+}
+
+/** yes24 상품번호 → yes24 Open API. 표지·판매 상태도 books에 저장한다. 키가 없거나 실패하면 null (페이지 읽기로) */
+async function fetchYes24Api(productId: string): Promise<Extracted | null> {
+  if (!yes24Enabled()) return null;
+  try {
+    const book = await yes24Item({ itemId: Number(productId) });
+    if (!book) return null;
+    await saveYes24Book(book);
+    return { isbn: book.isbn ?? undefined, title: book.title || undefined, author: shortAuthor(book.author) || undefined, price: book.price || undefined };
+  } catch (e) {
+    console.warn("[yes24] lookup failed, falling back to page", productId, e instanceof Error ? e.message : e);
+    return null;
   }
 }
 
@@ -77,7 +94,7 @@ export async function bookInfoByIsbn(isbn: string): Promise<BookInfo | null> {
 export async function lookupBookByUrl(input: string): Promise<LookupResult | null> {
   const parsed = parseStoreUrl(input);
   if (!parsed.ok) return null;
-  const { store, url } = parsed;
+  const { store, url, productId } = parsed;
   const db = createAdminClient();
 
   const since = new Date(Date.now() - CACHE_HOURS * 3_600_000).toISOString();
@@ -93,7 +110,9 @@ export async function lookupBookByUrl(input: string): Promise<LookupResult | nul
   }
 
   const warnings: LookupResult["warnings"] = [];
-  const page = await fetchStorePage(store, url);
+  // yes24는 Open API로 (페이지 구조가 바뀌어도 안 깨진다). 키가 없거나 실패하면 지금처럼 상품 페이지를 읽는다. 교보는 API가 없다
+  const api = store === "yes24" ? await fetchYes24Api(productId) : null;
+  const page: { data: Extracted; warning?: LookupResult["warnings"][number] } = api ? { data: api } : await fetchStorePage(store, url);
   if (page.warning) warnings.push(page.warning);
   const result: LookupResult = { store, url, ...page.data, verified: false, warnings };
 

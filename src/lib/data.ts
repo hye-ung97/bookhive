@@ -134,7 +134,8 @@ export async function myJournals(memberId: string, cycleId?: string): Promise<Jo
   return data as JournalRow[];
 }
 
-export type SharedJournal = JournalRow & { name: string; book: string | null };
+/** isbn: 일지의 책(구매 요청)의 ISBN. 표지를 찾는 데 쓴다 (시트에서 옮긴 일지·ISBN 없는 요청은 null) */
+export type SharedJournal = JournalRow & { name: string; book: string | null; isbn: string | null };
 
 /** 모두의 일지: 회차의 일지 전부 (멤버 모두에게 공개). 제출 순 */
 export async function cycleJournals(cycleId: string): Promise<SharedJournal[]> {
@@ -142,16 +143,15 @@ export async function cycleJournals(cycleId: string): Promise<SharedJournal[]> {
   const [{ data, error }, { data: members }, { data: requests }] = await Promise.all([
     supabase.from("journals").select(JOURNAL_COLUMNS).eq("cycle_id", cycleId).order("created_at").order("id"),
     supabase.from("members").select("id, name"),
-    supabase.from("purchase_requests").select("id, title").eq("cycle_id", cycleId),
+    supabase.from("purchase_requests").select("id, title, isbn").eq("cycle_id", cycleId),
   ]);
   if (error) throw error;
   const names = new Map((members ?? []).map((m) => [m.id as string, m.name as string]));
-  const titles = new Map((requests ?? []).map((r) => [r.id as string, r.title as string]));
-  return (data as JournalRow[]).map((j) => ({
-    ...j,
-    name: names.get(j.member_id) ?? "?",
-    book: titles.get(j.purchase_request_id ?? "") ?? j.legacy_book_title,
-  }));
+  const books = new Map((requests ?? []).map((r) => [r.id as string, r as { title: string; isbn: string | null }]));
+  return (data as JournalRow[]).map((j) => {
+    const r = books.get(j.purchase_request_id ?? "");
+    return { ...j, name: names.get(j.member_id) ?? "?", book: r?.title ?? j.legacy_book_title, isbn: r?.isbn ?? null };
+  });
 }
 
 export type Participant = { member_id: string; name: string };

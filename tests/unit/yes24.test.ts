@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { buyLink } from "@/lib/books/parse-store-url";
+import { cardState, coverAt, isListable, priceNote, shortAuthor, statusWarning, toYes24Book } from "@/lib/books/yes24-book";
+
+// yes24 Open API 실제 응답(2026-12-07, 베스트셀러 소설/시/희곡)에서 가져온 항목
+const raw = {
+  itemId: 197068949, title: "가호", author: "무라카미 하루키 저/홍은주 역", publisher: "문학동네",
+  isbn13: "9791141691370", shopPrice: 18500, salePrice: 16650, itemStatus: "판매중", adultYn: "N",
+  cover: "https://image.yes24.com/goods/197068949/L", link: "https://www.yes24.com/product/goods/197068949", publishDate: "20261021",
+};
+
+describe("toYes24Book", () => {
+  it("판매가·ISBN·표지·링크를 그대로", () => {
+    expect(toYes24Book(raw)).toEqual({
+      itemId: 197068949, title: "가호", author: "무라카미 하루키 저/홍은주 역", publisher: "문학동네", isbn: "9791141691370",
+      listPrice: 18500, price: 16650, status: "판매중", adult: false,
+      cover: "https://image.yes24.com/goods/197068949/L", link: "https://www.yes24.com/product/goods/197068949",
+    });
+  });
+
+  it("ISBN 체크섬이 틀리면 null, 링크가 없으면 상품번호로 만든다", () => {
+    const b = toYes24Book({ ...raw, isbn13: "9791141691371", link: null });
+    expect(b.isbn).toBeNull();
+    expect(b.link).toBe("https://www.yes24.com/product/goods/197068949");
+  });
+});
+
+describe("isListable", () => {
+  it.each([
+    ["판매중", "N", true],
+    ["예약판매", "N", true],
+    ["품절", "N", false],
+    ["절판", "N", false],
+    ["판매중", "Y", false],
+  ])("%s · 성인 %s → %s", (itemStatus, adultYn, ok) => {
+    expect(isListable(toYes24Book({ ...raw, itemStatus, adultYn }))).toBe(ok);
+  });
+});
+
+describe("shortAuthor", () => {
+  it.each([
+    ["무라카미 하루키 저/홍은주 역", "무라카미 하루키"],
+    ["양귀자 저", "양귀자"],
+    ["김채원,남의현,현호정 저", "김채원 외"],
+    ["엘리너 파전 저/김진희 그림/이도우 역", "엘리너 파전"],
+    ["", ""],
+    [null, ""],
+  ])("%s → %s", (input, out) => {
+    expect(shortAuthor(input)).toBe(out);
+  });
+});
+
+describe("coverAt", () => {
+  it("yes24 표지 주소만 크기를 바꾼다", () => {
+    expect(coverAt("https://image.yes24.com/goods/8759796/L", "M")).toBe("https://image.yes24.com/goods/8759796/M");
+    expect(coverAt("https://example.com/a.jpg", "M")).toBe("https://example.com/a.jpg");
+    expect(coverAt(null, "M")).toBeNull();
+  });
+});
+
+describe("cardState (뭐 읽지? 카드)", () => {
+  const cycle = { budget: 30000, remaining: 14880 };
+  const base = { cycle, canRequest: true, requestedIsbns: new Set(["9788936434120"]) };
+
+  it("남은 금액 안이면 요청할 수 있다 (경계 포함)", () => {
+    expect(cardState({ isbn: null, price: 14880 }, base)).toEqual({ kind: "ok" });
+  });
+  it("남은 금액보다 비싸면 얼마나 넘는지", () => {
+    expect(cardState({ isbn: null, price: 15120 }, base)).toEqual({ kind: "over", by: 240 });
+  });
+  it("한 권이 한도 자체를 넘으면 따로", () => {
+    expect(cardState({ isbn: null, price: 33000 }, base)).toEqual({ kind: "over_limit", budget: 30000 });
+  });
+  it("이번 회차에 같은 ISBN으로 요청한 책은 이미 요청 (회차가 없거나 잠겨도)", () => {
+    expect(cardState({ isbn: "9788936434120", price: 13500 }, base)).toEqual({ kind: "mine" });
+    expect(cardState({ isbn: "9788936434120", price: 13500 }, { ...base, canRequest: false })).toEqual({ kind: "mine" });
+  });
+  it("요청 받는 회차가 없거나, 참가자가 아니거나 보기 전용이면 잠근다", () => {
+    expect(cardState({ isbn: null, price: 1000 }, { ...base, cycle: null })).toEqual({ kind: "no_cycle" });
+    expect(cardState({ isbn: null, price: 1000 }, { ...base, canRequest: false })).toEqual({ kind: "locked" });
+  });
+});
+
+describe("priceNote · statusWarning (주문·배송)", () => {
+  const now = (price: number, status = "판매중", stale = false) => ({ price, status, checkedAt: "2026-12-07T05:20:00Z", stale });
+
+  it("같으면 표시하지 않고, 다른 서점 요청이면 같아도 보여 준다", () => {
+    expect(priceNote(15120, now(15120))).toBeNull();
+    expect(priceNote(11700, now(11700), true)).toEqual({ tone: "muted", text: "yes24 11,700원 · 같아요" });
+  });
+  it("오르면 up, 내리면 down", () => {
+    expect(priceNote(19800, now(20700))).toEqual({ tone: "up", text: "지금 20,700원 (+900)" });
+    expect(priceNote(15750, now(15120))).toEqual({ tone: "down", text: "지금 15,120원 (−630)" });
+    expect(priceNote(13500, now(13950), true)).toEqual({ tone: "up", text: "yes24 13,950원 (+450)" });
+  });
+  it("못 받아 온 값은 회색으로 마지막 값", () => {
+    expect(priceNote(15120, now(15120, "판매중", true))).toEqual({ tone: "muted", text: "가격 확인 못 함 · 마지막 값 15,120원" });
+  });
+  it("값이 없으면 아무것도", () => {
+    expect(priceNote(15120, null)).toBeNull();
+  });
+  it("판매중이 아니면 경고", () => {
+    expect(statusWarning(now(1000, "품절"))).toBe("yes24 품절");
+    expect(statusWarning(now(1000, "예약판매"))).toBe("yes24 예약판매");
+    expect(statusWarning(now(1000))).toBeNull();
+    expect(statusWarning(null)).toBeNull();
+  });
+});
+
+describe("buyLink · yes24 상품 페이지", () => {
+  const kyoboReq = { store: "kyobo" as const, url: "https://product.kyobobook.co.kr/detail/S000220209296", isbn: "9791193229484", title: "AI 에이전트 실행 세계 1" };
+
+  it("교보 요청을 yes24에서 살 때 ISBN으로 찾은 yes24 상품 페이지가 있으면 검색 대신", () => {
+    expect(buyLink({ ...kyoboReq, yes24Link: "https://www.yes24.com/product/goods/1" }, "yes24")).toEqual({
+      href: "https://www.yes24.com/product/goods/1", kind: "product",
+    });
+  });
+  it("못 찾았으면 지금처럼 검색", () => {
+    expect(buyLink({ ...kyoboReq, yes24Link: null }, "yes24").kind).toBe("search");
+  });
+});

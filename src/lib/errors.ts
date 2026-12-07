@@ -107,6 +107,8 @@ export function toUserMessage(error: DbError): string {
       return "점수(0.5~3점, 0.5점 단위)·사유(100자까지)·날짜(오늘까지)를 확인해 주세요.";
     case "PENALTY_NOT_FOUND":
       return "이미 지워진 벌점이에요. 새로고침해 주세요.";
+    case "CATEGORY_INVALID":
+      return "추천 분야를 확인해 주세요. 새로고침한 뒤 다시 골라 주세요.";
     case "INVALID_SPENT":
       return `실제 결제액은 예약액(${won(detail.total ?? 0)}원)을 넘을 수 없어요.`;
     default:

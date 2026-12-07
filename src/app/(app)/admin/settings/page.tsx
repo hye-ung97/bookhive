@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CYCLE_STATUS_LABEL } from "@/components/badges";
 import { Icon } from "@/components/icon";
 import { requireAdminView } from "@/lib/auth";
+import { yes24Categories, yes24Enabled } from "@/lib/books/yes24";
 import { activeMemberCount, cycleBudgets, cycleWarnings, findByKey, listCycles, openCycles, readingCycle } from "@/lib/data";
 import { SlackPreview } from "@/components/slack-preview";
 import { kstTime, kstToday, md, roundKey, roundLabel, won } from "@/lib/format";
@@ -12,6 +13,7 @@ import { slackConfig } from "@/lib/slack";
 import { createClient } from "@/lib/supabase/server";
 import type { Cycle, CycleStatus } from "@/lib/types";
 import { toggleReminderSkip } from "./actions";
+import { DiscoverCategoriesForm } from "./discover-categories";
 import { CreateCycleForm, DeadlinesForm, MonthlyNotice, SendReminderNow, StatusControl, type SentNotice } from "./forms";
 
 export const metadata: Metadata = { title: "설정" };
@@ -269,10 +271,41 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             )}
           </section>
 
+          <DiscoverSection />
+
           {create}
         </div>
       </div>
     </>
+  );
+}
+
+/** 뭐 읽지? 추천 분야 (모든 회차 공통): yes24 국내도서 분야 중 회사 규정상 주문할 수 있는 분야 */
+async function DiscoverSection() {
+  if (!yes24Enabled()) return null;
+  const supabase = await createClient();
+  const [{ data: saved }, all] = await Promise.all([
+    supabase.from("discover_categories").select("category_id, name, updated_at, members!updated_by(name)").order("sort"),
+    yes24Categories().catch(() => null),
+  ]);
+  const rows = (saved ?? []) as unknown as { category_id: string; name: string; updated_at: string; members: { name: string } | null }[];
+  const last = rows.reduce<(typeof rows)[number] | null>((a, r) => (!a || r.updated_at > a.updated_at ? r : a), null);
+  // yes24 목록을 못 받아 오면 저장된 분야만으로 (다시 저장할 때 yes24 목록이 필요하다)
+  const list = all ?? rows.map((r) => ({ id: r.category_id, name: r.name }));
+  return (
+    <section className="block" id="discover" aria-labelledby="dc-set-h">
+      <div className="block-head">
+        <h2 className="t-heading" id="dc-set-h">뭐 읽지? 추천 분야</h2>
+        <span>모든 회차 공통 · 운영진만 바꿔요</span>
+      </div>
+      <p className="hint">회사 규정상 주문할 수 있는 분야만 체크해요. 체크한 분야만 뭐 읽지?에 칩으로 나와요 (yes24 국내도서 분야).</p>
+      {!all && <p className="note note-warn"><Icon name="alert" /><span><b>yes24 분야 목록을 받지 못했어요.</b> 저장된 분야만 보여요. 잠시 뒤 새로고침해 주세요.</span></p>}
+      <DiscoverCategoriesForm
+        all={list}
+        saved={rows.map((r) => r.category_id)}
+        savedNote={last ? `${kstTime(last.updated_at)}${last.members?.name ? ` ${last.members.name}` : ""} 저장` : null}
+      />
+    </section>
   );
 }
 

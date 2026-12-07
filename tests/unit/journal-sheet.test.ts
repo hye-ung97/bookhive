@@ -4,7 +4,7 @@ import { asText, journalRows, sheetTabName, toCsv } from "@/lib/journal-sheet";
 
 const journal = (member_id: string, name: string, body: string): SharedJournal => ({
   id: `j-${member_id}`, cycle_id: "c1", member_id, purchase_request_id: null, body,
-  legacy_book_title: null, created_at: "", updated_at: "", name, book: `${name}의 책`,
+  legacy_book_title: null, created_at: "", updated_at: "", name, book: `${name}의 책`, isbn: null,
 });
 
 describe("일지 내보내기", () => {

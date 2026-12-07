@@ -1045,6 +1045,118 @@ html:has(> body > .login), body:has(> .login) { height: 100%; }
   .solo .page-sub { font-size: 14px; line-height: 21px; }
 }
 
+/* ───────── yes24: 뭐 읽지? · 책 표지 · 지금 yes24 가격 (시안: Doan 캔버스 yes24-books) ───────── */
+/* 표지: yes24 표지 이미지(2:3). 없으면 점선 칸에 책 아이콘 */
+.cv { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border: 1px solid var(--rule); background: var(--fill); }
+.cv-none { display: grid; place-items: center; border-style: dashed; border-color: var(--past); background: var(--bg); color: var(--past); }
+.cv-none .ic { width: 20px; height: 20px; }
+/* 화면 아래 출처 표시 (yes24 약관). 로고는 검은 글자라 어두운 화면에서도 흰 바탕 위에 */
+.yes-credit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding-top: 14px; border-top: 1px solid var(--rule); font: 500 12px/18px var(--font-sans); color: var(--ink2); }
+.yes-credit > span:first-child { display: inline-flex; align-items: center; gap: 8px; }
+.yes-logo { display: block; height: 22px; width: auto; padding: 2px 5px; background: white; }
+
+/* 뭐 읽지? */
+.dc-back { display: inline-flex; align-items: center; gap: 2px; margin-bottom: 8px; font: 600 13px/18px var(--font-sans); color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; }
+.dc-back:hover { color: var(--red); }
+.dc-back .ic { width: 14px; height: 14px; }
+/* 접수 중인 회차가 2개일 때 위에서 고르는 칸 (폭은 내용만큼) */
+.dc-cycles { align-self: flex-start; max-width: 100%; overflow-x: auto; }
+/* 위 금액 칸: 이번 회차에 담을 수 있는 금액 | 예산 막대 | 요청 마감 */
+.dc-budget { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 28px; padding: 16px 20px; background: var(--fill); }
+.dc-bud-k span { display: block; font: 600 12px/16px var(--font-sans); color: var(--ink2); }
+.dc-bud-k b { display: block; margin-top: 4px; font: 800 26px/32px var(--font-sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.dc-bud-k b small { margin-left: 2px; font-size: 14px; font-weight: 700; }
+.dc-bud-g { display: grid; gap: 6px; min-width: 0; }
+.dc-bud-g .gauge { background: var(--bg); }
+.dc-bud-d { display: flex; align-items: center; gap: 8px; font: 500 13px/18px var(--font-sans); color: var(--ink2); white-space: nowrap; }
+.dc-bud-d b { color: var(--ink); }
+/* 탭(베스트셀러·스테디셀러·주목할 신간) | 출처 한 줄, 아래 분야 칩 (붙은 칸, 고른 칸은 검게) */
+.dc-ctrl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+.dc-ctrl .seg a { height: 36px; padding: 0 16px; font-size: 14px; }
+.dc-cats { display: flex; flex-wrap: wrap; }
+.dc-cats a { display: inline-flex; align-items: center; height: 34px; padding: 0 12px; margin: 0 0 -1px -1px; border: 1px solid var(--rule); color: var(--ink2); font: 600 13px/1 var(--font-sans); text-decoration: none; white-space: nowrap; }
+.dc-cats a:hover { background: var(--fill); color: var(--ink); }
+.dc-cats a[aria-current="true"] { position: relative; z-index: 1; border-color: var(--ink); background: var(--ink); color: var(--on); }
+/* 카드: 표지 · 제목 · 저자·출판사 · 판매가 · 아래쪽 상태 (5열, 좁으면 줄 목록) */
+.dc-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px 20px; margin: 0; padding: 0; list-style: none; }
+.dc { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dc-cv { position: relative; display: block; margin-bottom: 4px; }
+.dc-rank { position: absolute; z-index: 1; top: 0; left: 0; display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; background: var(--ink); color: var(--on); font: 800 14px/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.dc-t { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font: 700 15px/21px var(--font-sans); overflow-wrap: anywhere; }
+.dc-a { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 12px/18px var(--font-sans); color: var(--ink2); }
+.dc-p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; font-variant-numeric: tabular-nums; }
+.dc-p b { font: 800 15px/22px var(--font-sans); }
+.dc-p s { font: 500 12px/16px var(--font-sans); color: var(--past); }
+.dc-st { padding: 2px 5px; border: 1px solid var(--rule); font: 700 11px/14px var(--font-sans); color: var(--ink2); }
+.dc-acts { display: grid; gap: 6px; margin-top: auto; padding-top: 6px; }
+.dc-acts .btn { width: 100%; }
+.dc-over { font: 700 12px/16px var(--font-sans); color: var(--red); }
+.dc-done { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-height: 32px; }
+/* 남은 금액보다 비싼 책: 숨기지 않고 흐리게 (다른 요청을 줄이면 담을 수 있다) */
+.dc.is-dim .cv, .dc.is-dim .dc-rank { opacity: 0.45; }
+.dc.is-dim .dc-t, .dc.is-dim .dc-p b { color: var(--ink2); }
+.dc-more { display: flex; justify-content: center; }
+.dc-fail { display: grid; justify-items: center; gap: 6px; padding: 36px 16px; border-bottom: 1px solid var(--rule); text-align: center; font: 400 13px/20px var(--font-sans); color: var(--ink2); }
+.dc-fail strong { font: 700 16px/24px var(--font-sans); color: var(--ink); }
+.dc-fail .btn { margin-top: 6px; }
+/* 요청 확인창: 표지·제목 | 회차·금액·남는 금액 */
+.cf-book { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 14px; }
+.cf-book .t { display: block; font: 800 17px/24px var(--font-sans); overflow-wrap: anywhere; }
+.cf-book .m { display: block; margin-bottom: 2px; font: 400 13px/20px var(--font-sans); color: var(--ink2); }
+.cf-book .link { font-size: 12px; }
+.cf-kv { display: grid; margin: 0; border-top: 1px solid var(--ink); }
+.cf-kv > div { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.cf-kv dt { font: 600 13px/20px var(--font-sans); color: var(--ink2); }
+.cf-kv dd { margin: 0; font: 700 15px/20px var(--font-sans); font-variant-numeric: tabular-nums; }
+.cf-kv dd b { font-weight: 800; }
+.cf-kv dd small { margin-left: 8px; font: 500 12px/20px var(--font-sans); color: var(--ink2); }
+.cf-kv dd.red, .cf-kv dd.red b { color: var(--red); }
+
+/* 설정 · 뭐 읽지? 추천 분야 */
+.cat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; border-top: 1px solid var(--ink); }
+.cat { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px 0; border-bottom: 1px solid var(--rule); font: 600 14px/20px var(--font-sans); cursor: pointer; }
+.cat.is-off { color: var(--ink2); font-weight: 500; }
+.cat-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+@container set-main (max-width: 639px) { .cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 주문·배송 · 지금 yes24 가격·판매 상태 (오르면 빨강, 내리거나 못 받으면 회색) */
+.un-now { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 2px; font: 600 12px/18px var(--font-sans); font-variant-numeric: tabular-nums; }
+.un-now .mark, .bk-rows .x .mark { font-size: 12px; }
+.un-now .mark::before { width: 6px; height: 6px; }
+.yn-up { color: var(--red); font-weight: 700; }
+.yn-down, .yn-muted { color: var(--ink2); font-weight: 500; }
+.bk-rows .x .yn-up, .bk-rows .x .yn-down, .bk-rows .x .yn-muted { font-variant-numeric: tabular-nums; }
+.bk-now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; background: var(--fill); font: 500 13px/20px var(--font-sans); font-variant-numeric: tabular-nums; }
+.bk-now b { font-weight: 800; }
+.bk-now .t-cap { margin-left: 8px; }
+.bk-now .btn .ic { width: 14px; height: 14px; }
+
+/* 모두의 일지 · 표지 (누르면 yes24 상품 페이지) */
+.jr.has-cv { display: grid; grid-template-columns: 60px minmax(0, 1fr); column-gap: 16px; align-content: start; }
+.jr-cv { grid-row: 1 / span 2; align-self: start; display: block; width: 60px; }
+.jr.has-cv .jr-head, .jr.has-cv > p { grid-column: 2; }
+
+@container app (max-width: 767px) {
+  .dc-budget { grid-template-columns: minmax(0, 1fr) auto; padding: 14px 16px; }
+  .dc-bud-g { grid-column: 1 / -1; grid-row: 2; }
+  .dc-bud-k b { font-size: 22px; line-height: 28px; }
+  .dc-ctrl .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+  .dc-ctrl .seg a { justify-content: center; padding: 0 6px; }
+  /* 분야 칩은 한 줄로 옆으로 민다 */
+  .dc-cats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .dc-cats a { flex: none; }
+  .dc-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .dc { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-content: start; gap: 2px 14px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+  .dc-cv { grid-row: 1 / span 5; margin: 0; }
+  .dc > :not(.dc-cv) { grid-column: 2; }
+  .dc-rank { min-width: 22px; height: 22px; padding: 0 4px; font-size: 12px; }
+  .dc-acts { margin-top: 6px; padding-top: 0; }
+  .dc-more .btn { width: 100%; }
+  .jr.has-cv { grid-template-columns: 48px minmax(0, 1fr); column-gap: 12px; }
+  .jr-cv { width: 48px; }
+  .jr.has-cv .jr-head { flex-direction: column; gap: 2px; }
+}
+
 /* ───────── 반응형: 앱 틀 폭 기준 ───────── */
 @container app (max-width: 1023px) {
   .shell { grid-template-columns: 196px minmax(0, 1fr); }

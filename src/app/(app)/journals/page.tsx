@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { after } from "next/server";
+import { BookCover, Yes24Credit } from "@/components/book-cover";
 import { CycleTag } from "@/components/badges";
 import { Icon } from "@/components/icon";
 import { RoundPicker } from "@/components/round-picker";
 import { requireMe } from "@/lib/auth";
+import { yes24Enabled } from "@/lib/books/yes24";
+import { fillMissingYes24, yes24ByIsbns } from "@/lib/books/yes24-cache";
 import { cycleJournals, findByKey, journalPending, listCycles, readingCycle, type SharedJournal } from "@/lib/data";
 import { kstToday, md, roundKey, roundLabel } from "@/lib/format";
 import { sheetEnabled } from "@/lib/sheets";
@@ -46,6 +50,12 @@ export default async function JournalsPage({ searchParams }: { searchParams: Pro
   const [all, pending] = await Promise.all([cycleJournals(cycle.id), journalPending(cycle.id)]);
   const journals = sortJournals(all, me.id);
   const wrote = journals.some((j) => j.member_id === me.id);
+  // 표지: 저장해 둔 yes24 정보만 읽는다 (이 화면은 yes24를 부르지 않는다). 아직 물어본 적 없는 책은 응답을 보낸 뒤 채워서 다음에 보인다
+  const covers = yes24Enabled() ? await yes24ByIsbns(journals.map((x) => x.isbn)) : null;
+  if (covers) {
+    const missing = journals.map((x) => x.isbn).filter((i): i is string => !!i && !covers.has(i));
+    if (missing.length) after(() => fillMissingYes24(missing));
+  }
 
   return (
     <>
@@ -84,8 +94,17 @@ export default async function JournalsPage({ searchParams }: { searchParams: Pro
       )}
       {journals.length ? (
         <div className="jr-grid">
-          {journals.map((j) => (
-            <article key={j.id} className="jr" aria-labelledby={`jr-${j.id}`}>
+          {journals.map((j) => {
+            const cover = j.isbn ? covers?.get(j.isbn) : undefined;
+            return (
+            <article key={j.id} className={`jr${covers ? " has-cv" : ""}`} aria-labelledby={`jr-${j.id}`}>
+              {covers && (cover?.link ? (
+                <a className="jr-cv" href={cover.link} target="_blank" rel="noopener" aria-label={`${j.book ?? "책"} yes24 상품 페이지`}>
+                  <BookCover src={cover.cover} size="M" />
+                </a>
+              ) : (
+                <span className="jr-cv"><BookCover src={null} /></span>
+              ))}
               <div className="jr-head">
                 <h2 id={`jr-${j.id}`}>{j.book ?? "일지"}</h2>
                 <span>
@@ -94,13 +113,15 @@ export default async function JournalsPage({ searchParams }: { searchParams: Pro
               </div>
               <p>{j.body}</p>
             </article>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="empty">
           <strong>{label}에 올라온 일지가 아직 없어요</strong>
         </div>
       )}
+      {covers && journals.length > 0 && <Yes24Credit lead="책 표지 · 도서 정보 제공">표지를 누르면 yes24 상품 페이지가 열려요.</Yes24Credit>}
     </>
   );
 }

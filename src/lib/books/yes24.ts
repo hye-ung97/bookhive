@@ -1,0 +1,83 @@
+import "server-only";
+import { toYes24Book, type Yes24Book, type Yes24RawItem } from "./yes24-book";
+
+// yes24 Open API (https://developers.yes24.com/docs). 키는 서버 환경변수에만 두고 브라우저로 보내지 않는다.
+// 기본 키 한도: 하루 20,000건 · 초당 10건. 추천 목록은 Next 데이터 캐시로 1시간(우리 DB에 쌓지 않는다: 약관의 대량 수집 금지),
+// 책 한 권은 books 표에 저장해 같은 책을 다시 묻지 않는다 (yes24-cache.ts)
+
+const BASE = "https://apis.yes24.com/v1";
+/** 추천 목록 캐시 (초) */
+export const LIST_REVALIDATE = 3600;
+/** 분야 목록 캐시 (초). 분야는 거의 바뀌지 않는다 */
+const CATEGORY_REVALIDATE = 86400;
+
+/** 결과가 없다는 뜻의 오류 코드 (상품 없음·ISBN 없음·목록 비어 있음) */
+const EMPTY_CODES = new Set(["GOODS_001", "GOODS_002", "BEST_001", "NEW_001", "ATTN_001"]);
+
+export class Yes24Error extends Error {
+  constructor(public code: string, message?: string) {
+    super(message ?? code);
+    this.name = "Yes24Error";
+  }
+}
+
+export const yes24Enabled = () => Boolean(process.env.YES24_API_KEY);
+
+type Envelope<T> = { success: boolean; errorCode: string | null; message: string; data: T | null };
+
+async function call<T>(path: string, params: Record<string, string | number>, revalidate?: number): Promise<T | null> {
+  const key = process.env.YES24_API_KEY;
+  if (!key) throw new Yes24Error("NOT_CONFIGURED", "YES24_API_KEY가 없어요");
+  const qs = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
+  const res = await fetch(`${BASE}${path}?${qs}`, {
+    headers: { "X-Api-Key": key, Accept: "application/json" },
+    signal: AbortSignal.timeout(5000),
+    ...(revalidate ? { cache: "force-cache" as const, next: { revalidate } } : { cache: "no-store" as const }),
+  });
+  // 점검 중에는 JSON이 아닌 HTML 503이 온다
+  if (!(res.headers.get("content-type") ?? "").includes("json")) {
+    throw new Yes24Error(res.status === 429 ? "RATE_LIMIT" : "UNAVAILABLE", `yes24 ${res.status}`);
+  }
+  const body = (await res.json()) as Envelope<T>;
+  if (body.success) return body.data;
+  if (body.errorCode && EMPTY_CODES.has(body.errorCode)) return null;
+  throw new Yes24Error(body.errorCode ?? `HTTP_${res.status}`, body.message);
+}
+
+export type Yes24ListKind = "best" | "steady" | "new";
+
+const LIST_PATH: Record<Yes24ListKind, string> = {
+  best: "/category/bestseller",
+  steady: "/category/bestsellerSteady",
+  new: "/category/newproductAttention",
+};
+
+export const LIST_PAGE_SIZE = 20;
+
+/** 뭐 읽지? 추천 목록 한 쪽 (20권). 걸러 내기 전 그대로 */
+export async function yes24List(kind: Yes24ListKind, categoryId: string, page: number): Promise<{ items: Yes24Book[]; total: number }> {
+  const data = await call<{ items: Yes24RawItem[]; totalCount: number }>(
+    LIST_PATH[kind],
+    { categoryId, page, pageSize: LIST_PAGE_SIZE, detail: "N" },
+    LIST_REVALIDATE,
+  );
+  return { items: (data?.items ?? []).map(toYes24Book), total: data?.totalCount ?? 0 };
+}
+
+/** 책 한 권 (캐시 없이 지금 값). 없으면 null */
+export async function yes24Item(by: { itemId: number } | { isbn: string }): Promise<Yes24Book | null> {
+  const params = "itemId" in by ? { searchType: "ItemId", query: by.itemId } : { searchType: "ISBN13", query: by.isbn };
+  const data = await call<{ items: Yes24RawItem[] }>("/goods/itemDetail", { ...params, detail: "N" });
+  const raw = data?.items?.[0];
+  return raw ? toYes24Book(raw) : null;
+}
+
+export type Yes24Category = { id: string; name: string };
+
+/** 국내도서 바로 아래 분야 (소설/시/희곡, 에세이, 인문 …). yes24 목록 순서 그대로 */
+export async function yes24Categories(): Promise<Yes24Category[]> {
+  const data = await call<{ data: { categoryId: string; categoryName: string }[] }>("/category/list", {}, CATEGORY_REVALIDATE);
+  return (data?.data ?? [])
+    .filter((c) => /^001001\d{3}$/.test(c.categoryId))
+    .map((c) => ({ id: c.categoryId, name: c.categoryName.trim() }));
+}

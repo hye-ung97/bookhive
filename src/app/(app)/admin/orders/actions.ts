@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
+import { yes24Enabled } from "@/lib/books/yes24";
+import { yes24ByIsbns } from "@/lib/books/yes24-cache";
 import { toUserMessage } from "@/lib/errors";
 import { roundKey } from "@/lib/format";
 import { deliveryThreadText, ORDER_THREAD_BUTTON, orderThreadText, slackEscape } from "@/lib/notice-text";
@@ -172,4 +174,17 @@ export async function cancelBundleItem(requestId: string): Promise<ActionState> 
   const { error } = await supabase.rpc("cancel_bundle_item", { p_request_id: requestId, p_reason: "품절" });
   if (error) return { ok: false, message: toUserMessage(error) };
   return done("품절로 취소했어요 · 금액은 멤버 잔액으로 돌아갔어요. 결제액이 바뀌었으면 영수증을 확인해 주세요");
+}
+
+/** [가격 다시 확인]: 장바구니 묶음 책들의 yes24 가격·판매 상태를 지금 다시 받는다 (1시간 캐시를 건너뛴다) */
+export async function refreshYes24Prices(isbns: string[]): Promise<ActionState> {
+  await requireAdmin();
+  if (!yes24Enabled()) return { ok: false, message: "yes24 연결이 설정되지 않았어요." };
+  const list = isbns.filter((i) => /^97[89]\d{10}$/.test(i)).slice(0, 60);
+  const result = await yes24ByIsbns(list, { ttlMs: 0 });
+  const failed = [...result.values()].filter((x) => x.stale).length;
+  revalidatePath("/admin/orders");
+  return failed
+    ? { ok: false, message: `${list.length - failed}권은 다시 받았고 ${failed}권은 yes24에서 받지 못했어요. 잠시 후 다시 눌러 주세요.` }
+    : { ok: true, message: `${list.length}권 가격을 다시 확인했어요` };
 }
