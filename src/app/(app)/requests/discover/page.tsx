@@ -3,25 +3,37 @@ import Form from "next/form";
 import Link from "next/link";
 import { DdayChip } from "@/components/badges";
 import { BookCover } from "@/components/book-cover";
+import { byline as clubByline, Who } from "@/components/club-best";
 import { Icon } from "@/components/icon";
 import { ViewOnlyBar } from "@/components/view-only";
 import { requireMe } from "@/lib/auth";
 import { storeSearchUrl } from "@/lib/books/parse-store-url";
 import { LIST_PAGE_SIZE, yes24Enabled, yes24List, yes24Search, type Yes24ListKind, type Yes24SearchSort } from "@/lib/books/yes24";
-import { cardState, isListable, normalizeSearchQuery, shortAuthor, type Yes24Book } from "@/lib/books/yes24-book";
-import { findByKey, listCycles, myBudgets, openCycles, requestsForCycle } from "@/lib/data";
+import { cardState, isListable, normalizeSearchQuery, shortAuthor, type CardState, type Yes24Book } from "@/lib/books/yes24-book";
+import { PRICE_TTL_MS, yes24ByIsbns, type Yes24Cached } from "@/lib/books/yes24-cache";
+import {
+  groupBooks, inPeriod, memberMap, MIN_COUNT, monthShort, periods, periodStats, pickPeriod, rankBooks, recentBooks, requestMonths,
+  type BookGroup, type Period, type RankedBook,
+} from "@/lib/club-best";
+import { clubBestData, findByKey, listCycles, myBudgets, openCycles, requestsForCycle } from "@/lib/data";
 import { kstToday, md, roundKey, roundLabel, won } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import { DiscoverRequests, RequestButton, type DialogCycle } from "./request-dialog";
+import { DiscoverRequests, RequestButton, type DialogBook, type DialogCycle } from "./request-dialog";
 import { SearchButton } from "./search-button";
 
 export const metadata: Metadata = { title: "뭐 읽지?" };
 
-const TABS: { kind: Yes24ListKind; label: string; source: string; ranked: boolean }[] = [
-  { kind: "best", label: "베스트셀러", source: "yes24 종합 베스트셀러", ranked: true },
-  { kind: "steady", label: "스테디셀러", source: "yes24 스테디셀러", ranked: true },
-  { kind: "new", label: "주목할 신간", source: "yes24가 고른 주목할 신상품", ranked: false },
+/** club: 우리 동아리 탭 (동아리 베스트와 같은 순위, yes24 목록 대신). 맨 앞에 두지만 처음 여는 탭은 지금처럼 베스트셀러 */
+type TabKind = Yes24ListKind | "club";
+const TABS: { kind: TabKind; label: string; short: string; source: string; ranked: boolean }[] = [
+  { kind: "club", label: "우리 동아리", short: "동아리", source: "", ranked: true },
+  { kind: "best", label: "베스트셀러", short: "베스트", source: "yes24 종합 베스트셀러", ranked: true },
+  { kind: "steady", label: "스테디셀러", short: "스테디", source: "yes24 스테디셀러", ranked: true },
+  { kind: "new", label: "주목할 신간", short: "신간", source: "yes24가 고른 주목할 신상품", ranked: false },
 ];
+const DEFAULT_TAB = TABS[1];
+/** 우리 동아리 탭 한 쪽 (10권씩, 20위까지) */
+const CLUB_PAGE = 10;
 const SORTS: { sort: Yes24SearchSort; label: string }[] = [
   { sort: "accuracy", label: "정확도순" },
   { sort: "recent", label: "신간순" },
@@ -29,7 +41,7 @@ const SORTS: { sort: Yes24SearchSort; label: string }[] = [
 /** [더 보기]로 이어 보는 쪽 수 (한 쪽 20권) */
 const MAX_PAGES = 5;
 
-type Params = { tab?: string; cat?: string; cycle?: string; more?: string; ok?: string; q?: string; sort?: string };
+type Params = { tab?: string; cat?: string; cycle?: string; more?: string; ok?: string; q?: string; sort?: string; period?: string };
 type Ranked = Yes24Book & { rank: number };
 type Page = { items: Yes24Book[]; total: number };
 
@@ -54,7 +66,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
     supabase.from("discover_categories").select("category_id, name").order("sort"),
   ]);
   const categories = (cats ?? []) as { category_id: string; name: string }[];
-  const tab = TABS.find((t) => t.kind === sp.tab) ?? TABS[0];
+  const tab = TABS.find((t) => t.kind === sp.tab) ?? DEFAULT_TAB;
   const cat = categories.find((c) => c.category_id === sp.cat) ?? categories[0];
   const pages = Math.min(MAX_PAGES, Math.max(1, Number.parseInt(sp.more ?? "1", 10) || 1));
   // 검색어가 있으면 탭·분야 대신 yes24 국내도서 검색 결과 (탭·분야는 주소에 남겨 [추천 목록으로]가 그 자리로 돌아간다)
@@ -72,10 +84,11 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
   let books: Ranked[] = [];
   let total = 0;
   let failed = false;
-  if (cat && yes24Enabled()) {
+  const club = tab.kind === "club" && !term && yes24Enabled() ? await loadClub(me.id, sp.period, pages, cycle?.month ?? null) : null;
+  if (cat && yes24Enabled() && (term || tab.kind !== "club")) {
     try {
       ({ books, total } = await loadBooks(
-        term ? (p) => yes24Search(term, sort.sort, p) : (p) => yes24List(tab.kind, cat.category_id, p),
+        term ? (p) => yes24Search(term, sort.sort, p) : (p) => yes24List(tab.kind as Yes24ListKind, cat.category_id, p),
         pages,
       ));
     } catch (e) {
@@ -88,6 +101,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
   const base = {
     tab: tab.kind,
     cat: cat?.category_id,
+    period: club && club.period.key !== "all" ? club.period.key : undefined,
     cycle: cycle && open.length > 1 ? roundKey(cycle.month) : undefined,
     q: term || undefined,
     sort: term && sort !== SORTS[0] ? sort.sort : undefined,
@@ -119,7 +133,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
         <div>
           <Link className="dc-back" href="/requests"><Icon name="chevL" />책 요청</Link>
           <h1 className="t-title">뭐 읽지?</h1>
-          <p className="page-sub">yes24 추천 목록에서 고르거나 제목·작가로 찾아 바로 요청해요. 표지를 누르면 yes24 상품 페이지가 열려요. 금액은 yes24 판매가예요.</p>
+          <p className="page-sub">동아리가 고른 책이나 yes24 추천 목록에서 고르거나 제목·작가로 찾아 바로 요청해요. 표지를 누르면 yes24 상품 페이지가 열려요. 금액은 yes24 판매가예요.</p>
         </div>
       </div>
       <ViewOnlyBar />
@@ -182,7 +196,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
           <span>링크를 붙여서 요청할 수 있어요.</span>
           <Link className="btn btn-sm" href="/requests">책 요청으로</Link>
         </div>
-      ) : !cat ? (
+      ) : !cat && !club ? (
         <div className="dc-fail">
           <strong>아직 추천 분야가 없어요</strong>
           <span>운영진이 설정에서 주문할 수 있는 분야를 고르면 여기에 나와요.</span>
@@ -190,7 +204,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
         </div>
       ) : (
         <section className="block" aria-labelledby="dc-h">
-          <SearchForm term={term} keep={{ tab: tab.kind, cat: cat.category_id, cycle: base.cycle, sort: base.sort }} clearHref={clearHref} />
+          <SearchForm term={term} keep={{ tab: tab.kind, cat: cat?.category_id, period: base.period, cycle: base.cycle, sort: base.sort }} clearHref={clearHref} />
           {term ? (
             <div className="sr-head">
               <div>
@@ -212,12 +226,30 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
               <div className="dc-ctrl">
                 <div className="seg" role="group" aria-label="추천 목록">
                   {TABS.map((t) => (
-                    <Link key={t.kind} href={href({ tab: t.kind })} aria-current={t.kind === tab.kind ? "true" : undefined} scroll={false}>{t.label}</Link>
+                    <Link key={t.kind} href={href({ tab: t.kind, more: undefined })} aria-current={t.kind === tab.kind ? "true" : undefined} scroll={false}>
+                      <span className="only-desk">{t.label}</span><span className="only-mob">{t.short}</span>
+                    </Link>
                   ))}
                 </div>
-                <span className="hint">{tab.source} · 1시간마다 새로 받아요</span>
+                {club ? (
+                  <span className="hint">
+                    <span className="only-desk">시끌북적 멤버가 고른 책 {won(club.total)}권 · 지금 요청 받는 회차까지 · </span>
+                    <span className="only-mob">멤버가 고른 책 {won(club.total)}권 · </span>
+                    <Link className="link" href={club.period.key === "all" ? "/best" : `/best?period=${club.period.key}`}>동아리 베스트에서 모두 보기</Link>
+                  </span>
+                ) : (
+                  <span className="hint">{tab.source} · 1시간마다 새로 받아요</span>
+                )}
               </div>
-              {categories.length > 1 && (
+              {club ? (
+                <nav className="dc-cats" aria-label="기간">
+                  {club.periods.map((p) => (
+                    <Link key={p.key} href={href({ period: p.key === "all" ? undefined : p.key, more: undefined })} aria-current={p.key === club.period.key ? "true" : undefined} scroll={false}>
+                      {p.label}{p.key === "all" && club.first && <span className="only-desk">&nbsp;· {monthShort(club.first)}부터</span>}
+                    </Link>
+                  ))}
+                </nav>
+              ) : categories.length > 1 && cat && (
                 <nav className="dc-cats" aria-label="분야">
                   {categories.map((c) => (
                     <Link key={c.category_id} href={href({ cat: c.category_id })} aria-current={c.category_id === cat.category_id ? "true" : undefined} scroll={false}>
@@ -229,7 +261,9 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
             </>
           )}
 
-          {failed ? (
+          {club ? (
+            <ClubBooks club={club} ctx={ctx} cycle={dialogCycle} query={currentQuery} more={pages < 2 && club.more ? href({ more: "2" }) : null} titleHref={(q) => href({ q })} />
+          ) : failed ? (
             <div className="dc-fail">
               <strong>{term ? "지금 yes24 검색이 안 돼요" : "지금 추천을 불러올 수 없어요"}</strong>
               <span>{term ? "잠시 뒤 다시 찾거나, 책 링크를 붙여 요청해 주세요." : "잠시 뒤 다시 열어 주세요. 링크를 붙여서 요청할 수도 있어요."}</span>
@@ -258,7 +292,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
               </ol>
             </DiscoverRequests>
           )}
-          {!failed && total > 0 && pages < MAX_PAGES && pages * LIST_PAGE_SIZE < total && (
+          {!club && !failed && total > 0 && pages < MAX_PAGES && pages * LIST_PAGE_SIZE < total && (
             <div className="dc-more">
               <Link className="btn" href={href({ more: String(pages + 1) })} scroll={false}>
                 더 보기{term ? ` · ${pages * LIST_PAGE_SIZE + 1}–${(pages + 1) * LIST_PAGE_SIZE}번째` : tab.ranked ? ` · ${pages * LIST_PAGE_SIZE + 1}–${(pages + 1) * LIST_PAGE_SIZE}위` : ""}
@@ -309,23 +343,176 @@ function BookCard({ book, ranked, showYear, state }: { book: Ranked; ranked: boo
         {book.listPrice > book.price && <s>{won(book.listPrice)}</s>}
         {book.status !== "판매중" && <span className="dc-st">{book.status}</span>}
       </p>
-      <div className="dc-acts">
-        {state.kind === "ok" ? (
-          <RequestButton book={{ itemId: book.itemId, title: book.title, byline, cover: book.cover, price: book.price, isbn: book.isbn, link: book.link }} />
-        ) : state.kind === "mine" ? (
-          <div className="dc-done"><span className="mark ok">이미 요청했어요</span><Link className="link" href="/requests">내 요청</Link></div>
-        ) : state.kind === "over" ? (
-          <><p className="dc-over">남은 금액보다 {won(state.by)}원 비싸요</p><button className="btn btn-sm" type="button" disabled>이 책 요청하기</button></>
-        ) : state.kind === "over_limit" ? (
-          <><p className="dc-over">한 권 한도 {won(state.budget)}원을 넘어요</p><button className="btn btn-sm" type="button" disabled>이 책 요청하기</button></>
-        ) : state.kind === "off_category" ? (
-          <><p className="dc-over">{state.category} 분야는 요청할 수 없어요</p><button className="btn btn-sm" type="button" disabled>이 책 요청하기</button></>
-        ) : state.kind === "no_cycle" ? (
-          <button className="btn btn-sm" type="button" disabled>요청 받는 회차가 없어요</button>
-        ) : (
-          <button className="btn btn-sm" type="button" disabled><Icon name="lock" />요청할 수 없어요</button>
-        )}
-      </div>
+      <CardActs state={state} book={{ itemId: book.itemId, title: book.title, byline, cover: book.cover, price: book.price, isbn: book.isbn, link: book.link }} />
+    </li>
+  );
+}
+
+/** 카드 아래쪽: 요청 버튼 또는 왜 요청할 수 없는지 (추천 목록·검색 결과·우리 동아리 탭 공용) */
+function CardActs({ state, book }: { state: CardState; book: DialogBook }) {
+  return (
+    <div className="dc-acts">
+      {state.kind === "ok" ? (
+        <RequestButton book={book} />
+      ) : state.kind === "mine_before" ? (
+        <div className="dc-done"><span className="mark ok">내가 샀어요 · {monthShort(state.month)}</span><Link className="link" href="/me">내 기록</Link></div>
+      ) : state.kind === "mine" ? (
+        <div className="dc-done"><span className="mark ok">이미 요청했어요</span><Link className="link" href="/requests">내 요청</Link></div>
+      ) : state.kind === "over" ? (
+        <><p className="dc-over">남은 금액보다 {won(state.by)}원 비싸요</p><button className="btn btn-sm" type="button" disabled>이 책 요청하기</button></>
+      ) : state.kind === "over_limit" ? (
+        <><p className="dc-over">한 권 한도 {won(state.budget)}원을 넘어요</p><button className="btn btn-sm" type="button" disabled>이 책 요청하기</button></>
+      ) : state.kind === "off_category" ? (
+        <><p className="dc-over">{state.category} 분야는 요청할 수 없어요</p><button className="btn btn-sm" type="button" disabled>이 책 요청하기</button></>
+      ) : state.kind === "no_cycle" ? (
+        <button className="btn btn-sm" type="button" disabled>요청 받는 회차가 없어요</button>
+      ) : (
+        <button className="btn btn-sm" type="button" disabled><Icon name="lock" />요청할 수 없어요</button>
+      )}
+    </div>
+  );
+}
+
+// ───────── 우리 동아리 탭 (동아리 베스트와 같은 순위 · 같은 카드 · 같은 확인창) ─────────
+
+type ClubItem = {
+  book: Omit<RankedBook, "rank" | "change"> & { rank: number | null };
+  /** yes24에 있는 책이면 표지·지금 판매가 (가격은 1시간마다 새로) */
+  yes24: Yes24Cached | null;
+  /** 이 회차에 내가 요청했나 · 지난 회차에 마지막으로 산 달 */
+  mineNow: boolean;
+  boughtOn: string | null;
+};
+
+type ClubView = {
+  period: Period;
+  periods: Period[];
+  /** 기록이 시작된 회차 달 (전체 칩의 "25년 3월부터") */
+  first: string | null;
+  /** 이 기간에 고른 권수 */
+  total: number;
+  /** 2권 이상 고른 책 수. 3권 미만이면 순위 대신 최근에 고른 책 */
+  ranked: number;
+  items: ClubItem[];
+  /** [더 보기]로 이어 볼 순위 */
+  more: { from: number; to: number } | null;
+};
+
+async function loadClub(meId: string, periodKey: string | undefined, pages: number, cycleMonth: string | null): Promise<ClubView> {
+  const { data } = await clubBestData();
+  const members = memberMap(data.members);
+  const groups = groupBooks(data);
+  const months = requestMonths(data.requests);
+  const list = periods(months);
+  const period = pickPeriod(list, periodKey);
+  const within = inPeriod(period.key, months);
+  const stats = periodStats(groups, within);
+  const all = rankBooks(groups, members, within);
+  const shown = pages >= 2 ? all.length : CLUB_PAGE;
+  const books: ClubItem["book"][] = all.length >= 3 ? all.slice(0, shown) : recentBooks(groups, members, within, CLUB_PAGE).map((b) => ({ ...b, rank: null }));
+  const rest = all.length >= 3 ? all.slice(shown) : [];
+  const cached = await yes24ByIsbns(books.map((b) => b.isbn), { ttlMs: PRICE_TTL_MS, max: 20 }).catch((e) => {
+    console.warn("[discover] club prices failed", e instanceof Error ? e.message : e);
+    return new Map<string, Yes24Cached>();
+  });
+  const byKey = new Map<string, BookGroup>(groups.map((g) => [g.key, g]));
+  return {
+    period,
+    periods: list,
+    first: months[0] ?? null,
+    total: stats.count,
+    ranked: stats.ranked,
+    items: books.map((book) => {
+      const mine = (byKey.get(book.key)?.requests ?? []).filter((r) => r.memberId === meId);
+      const past = mine.filter((r) => r.month !== cycleMonth);
+      return {
+        book,
+        yes24: (book.isbn && cached.get(book.isbn)) || null,
+        mineNow: cycleMonth !== null && mine.some((r) => r.month === cycleMonth),
+        boughtOn: past.length ? past[past.length - 1].month : null,
+      };
+    }),
+    more: rest.length ? { from: rest[0].rank, to: rest[rest.length - 1].rank } : null,
+  };
+}
+
+function ClubBooks({ club, ctx, cycle, query, more, titleHref }: {
+  club: ClubView;
+  ctx: Parameters<typeof cardState>[1];
+  cycle: DialogCycle | null;
+  query: string;
+  more: string | null;
+  titleHref: (q: string) => string;
+}) {
+  if (!club.total) return <div className="empty"><strong>이 기간에 고른 책이 없어요</strong><p>다른 기간을 골라 보세요.</p></div>;
+  return (
+    <>
+      {club.ranked < 3 && (
+        <p className="note">
+          <Icon name="info" />
+          <span><b>아직 순위를 매길 만큼 겹친 책이 없어요.</b> 이 기간에 {MIN_COUNT}권 이상 고른 책이 {club.ranked}권이라 최근에 고른 책을 보여 줘요.</span>
+        </p>
+      )}
+      <DiscoverRequests cycle={cycle} query={query}>
+        <ol className="dc-grid">
+          {club.items.map((it) => <ClubCard key={it.book.key} item={it} ctx={ctx} titleHref={titleHref} />)}
+        </ol>
+      </DiscoverRequests>
+      {more && club.more && (
+        <div className="dc-more">
+          <Link className="btn" href={more} scroll={false}>더 보기 · {club.more.from === club.more.to ? `${club.more.from}위` : `${club.more.from}–${club.more.to}위`}</Link>
+        </div>
+      )}
+    </>
+  );
+}
+
+function ClubCard({ item, ctx, titleHref }: { item: ClubItem; ctx: Parameters<typeof cardState>[1]; titleHref: (q: string) => string }) {
+  const { book, yes24 } = item;
+  const byline = clubByline(book);
+  const price = yes24?.price ?? null;
+  // 이번 회차 요청 → 지난 회차에 산 책 → (yes24에 있으면) 뭐 읽지? 카드와 같은 기준. 검색 결과가 아니라 분야로 막지 않는다
+  const state: CardState | null = item.mineNow
+    ? { kind: "mine" }
+    : price !== null
+      ? cardState({ isbn: book.isbn, price, boughtOn: item.boughtOn }, { ...ctx, allowedCategories: null })
+      : item.boughtOn
+        ? { kind: "mine_before", month: item.boughtOn }
+        : null;
+  const dim = state?.kind === "over" || state?.kind === "over_limit";
+  const cover = (
+    <>
+      <BookCover src={yes24?.cover} />
+      {book.rank !== null && <span className="dc-rank">{book.rank}</span>}
+    </>
+  );
+  return (
+    <li className={`dc${dim ? " is-dim" : ""}`}>
+      {yes24?.link ? (
+        <a className="dc-cv" href={yes24.link} target="_blank" rel="noopener" aria-label={`${book.title} yes24 상품 페이지`}>{cover}</a>
+      ) : (
+        <span className="dc-cv">{cover}</span>
+      )}
+      <h3 className="dc-t">{book.title}</h3>
+      {byline && <p className="dc-a">{byline}</p>}
+      <p className="dc-w"><Who b={book} /></p>
+      {price !== null ? (
+        <p className="dc-p">
+          <b>{won(price)}원</b>
+          {yes24?.status && yes24.status !== "판매중" && <span className="dc-st">{yes24.status}</span>}
+        </p>
+      ) : (
+        <p className="dc-p"><span className="dc-st">yes24에서 못 찾았어요</span></p>
+      )}
+      {state && yes24?.itemId && yes24.link && price !== null ? (
+        <CardActs state={state} book={{ itemId: yes24.itemId, title: book.title, byline, cover: yes24.cover, price, isbn: book.isbn, link: yes24.link }} />
+      ) : state?.kind === "mine" || state?.kind === "mine_before" ? (
+        <CardActs state={state} book={{ itemId: 0, title: book.title, byline, cover: null, price: 0, isbn: book.isbn, link: "" }} />
+      ) : (
+        <div className="dc-acts">
+          <Link className="btn btn-sm" href={titleHref(book.title)} scroll={false}><Icon name="search" />제목으로 찾기</Link>
+        </div>
+      )}
     </li>
   );
 }

@@ -11,7 +11,8 @@ export type NewsAudience = "all" | "staff";
 /** 켜져 있을 때만 소식을 띄우는 기능. 예: yes24는 YES24_API_KEY가 없으면 화면에서 숨는다 */
 export type NewsFeature = "yes24";
 
-export type NewsItem = { to: NewsAudience; title: string; body: string; href: string; cta: string };
+/** needs: 이 항목만 그 기능이 켜져 있을 때 (묶음의 needs는 묶음 전체) */
+export type NewsItem = { to: NewsAudience; title: string; body: string; href: string; cta: string; needs?: NewsFeature };
 
 export type News = {
   /** 'YYYY-MM-DD-이름'. 날짜로 시작해서 글자 순서가 곧 시간 순서다 (쿠키에 이 값이 남는다) */
@@ -34,6 +35,35 @@ export const NEWS_MARK_DAYS = 14;
 
 /** 최근 묶음이 위 */
 export const NEWS: News[] = [
+  {
+    id: "2026-12-08-club-best",
+    date: "2026-12-08",
+    items: [
+      {
+        to: "all",
+        title: "2026 시끌북적 결산",
+        body: "올해 우리가 함께 고른 책을 한 장에 모았어요. 올해의 책, 달마다 가장 많이 고른 책, 나의 2026까지. 1월 말까지 동아리 베스트 맨 위에 걸어 둬요.",
+        href: "/best/2026",
+        cta: "결산 보기",
+      },
+      {
+        to: "all",
+        title: "동아리 베스트",
+        body: "동아리가 그동안 고른 책을 많이 고른 순서로 모았어요. 누가 어느 회차에 골랐는지, 일지 한 줄까지 볼 수 있어요.",
+        href: "/best",
+        cta: "동아리 베스트 보기",
+      },
+      {
+        to: "all",
+        needs: "yes24",
+        title: "뭐 읽지? 우리 동아리 탭",
+        body: "멤버들이 많이 고른 책을 뭐 읽지?에서 바로 요청해요. 지난 회차에 내가 산 책은 따로 알려 줘요.",
+        href: "/requests/discover?tab=club",
+        cta: "우리 동아리 탭 열기",
+      },
+    ],
+    marks: ["/best", "/requests/discover"],
+  },
   {
     id: "2026-12-07-yes24",
     date: "2026-12-07",
@@ -86,7 +116,7 @@ const age = (n: News, today: string) => -dday(n.date, today);
 /** 이 사람에게 보일 항목만 남긴 묶음. 기능이 꺼져 있거나 남는 항목이 없으면 null */
 function forViewer(n: News, viewer: NewsViewer): News | null {
   if (n.needs && !viewer.enabled[n.needs]) return null;
-  const items = n.items.filter((it) => it.to === "all" || viewer.staff);
+  const items = n.items.filter((it) => (it.to === "all" || viewer.staff) && (!it.needs || viewer.enabled[it.needs]));
   return items.length ? { ...n, items } : null;
 }
 

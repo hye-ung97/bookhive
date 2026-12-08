@@ -1,5 +1,6 @@
 import "server-only";
 import { STORE_NAME, type Store } from "./books/parse-store-url";
+import type { BestData } from "./club-best";
 import { roundKey } from "./format";
 import type { PenaltyRow } from "./penalties";
 import { withThumbs, type ReceiptView } from "./receipts";
@@ -210,6 +211,78 @@ export async function myRequestsAll(memberId: string): Promise<RequestRow[]> {
     .order("id");
   if (error) throw error;
   return data as RequestRow[];
+}
+
+// ───────── 동아리 베스트 (계산은 club-best.ts) ─────────
+
+const PAGE_ROWS = 1000; // supabase/config.toml max_rows: 한 번에 이만큼만 온다
+
+/** 한 쪽씩 끝까지 읽는다 (요청·일지는 해마다 쌓여 1천 줄을 넘는다) */
+async function readAll<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += PAGE_ROWS) {
+    const { data, error } = await page(from, from + PAGE_ROWS - 1);
+    if (error) throw error;
+    out.push(...((data ?? []) as T[]));
+    if (!data || data.length < PAGE_ROWS) return out;
+  }
+}
+
+/**
+ * 동아리 베스트에 쓰는 기록 전부: 취소 안 된 요청(지금 요청 받는 회차 포함)·일지·멤버.
+ * 요청·일지·멤버 이름은 RLS로 멤버 모두에게 공개라 새 권한 없이 읽는다 (일지 본문은 한 줄로 보여 줄 것만 journalBodies로)
+ */
+export async function clubBestData(): Promise<{ cycles: Cycle[]; data: BestData }> {
+  const supabase = await createClient();
+  const [cycles, { data: members, error }, requests, journals] = await Promise.all([
+    listCycles(),
+    supabase.from("members").select("id, name, status"),
+    readAll<{ id: string; cycle_id: string; member_id: string; title: string; author: string | null; isbn: string | null; created_at: string }>((from, to) =>
+      supabase.from("purchase_requests").select("id, cycle_id, member_id, title, author, isbn, created_at").is("cancelled_at", null)
+        .order("created_at").order("id").range(from, to),
+    ),
+    readAll<{ id: string; cycle_id: string; member_id: string; purchase_request_id: string | null; legacy_isbn: string | null; legacy_book_title: string | null }>((from, to) =>
+      supabase.from("journals").select("id, cycle_id, member_id, purchase_request_id, legacy_isbn, legacy_book_title")
+        .order("created_at").order("id").range(from, to),
+    ),
+  ]);
+  if (error) throw error;
+  const monthOf = new Map(cycles.map((c) => [c.id, c.month]));
+  return {
+    cycles,
+    data: {
+      members: (members ?? []).map((m) => ({ id: m.id as string, name: m.name as string, left: m.status === "left" })),
+      requests: requests.flatMap((r) => {
+        const month = monthOf.get(r.cycle_id);
+        return month
+          ? [{ id: r.id, cycleId: r.cycle_id, month, memberId: r.member_id, title: r.title, author: r.author, isbn: r.isbn, createdAt: r.created_at }]
+          : [];
+      }),
+      journals: journals.flatMap((j) => {
+        const month = monthOf.get(j.cycle_id);
+        return month
+          ? [{ id: j.id, cycleId: j.cycle_id, month, memberId: j.member_id, requestId: j.purchase_request_id, legacyIsbn: j.legacy_isbn, legacyTitle: j.legacy_book_title }]
+          : [];
+      }),
+    },
+  };
+}
+
+/** 일지 본문 (동아리 베스트의 '일지에서 한 줄'). 곁들이는 정보라 실패하면 빈 값 */
+export async function journalBodies(ids: string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map();
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("journals").select("id, body").in("id", ids);
+  if (error) console.warn("[club-best] journal bodies failed", error.message);
+  return new Map((data ?? []).map((j) => [j.id as string, j.body as string]));
+}
+
+/** 회차들의 취소 안 된 요청 권수 (내 기록 맨 위 결산 줄의 "올해 우리는 N권") */
+export async function requestCount(cycleIds: string[]): Promise<number> {
+  if (!cycleIds.length) return 0;
+  const supabase = await createClient();
+  const { count } = await supabase.from("purchase_requests").select("id", { count: "exact", head: true }).in("cycle_id", cycleIds).is("cancelled_at", null);
+  return count ?? 0;
 }
 
 /** 내 커피 묶음 (본인 행만 보인다) */

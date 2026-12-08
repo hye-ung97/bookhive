@@ -135,6 +135,7 @@ export const coverAt = (cover: string | null | undefined, size: "L" | "M") =>
 export type CardState =
   | { kind: "ok" }
   | { kind: "mine" }
+  | { kind: "mine_before"; month: string }
   | { kind: "over"; by: number }
   | { kind: "over_limit"; budget: number }
   | { kind: "off_category"; category: string }
@@ -144,11 +145,12 @@ export type CardState =
 /**
  * 뭐 읽지? 카드 아래쪽: 구매 요청 폼·DB(create_request)와 같은 기준으로 지금 요청할 수 있는지.
  * - mine: 이 회차에 같은 ISBN으로 요청한 책 (취소 제외) — purchase_requests_no_dup_isbn과 같은 기준
+ * - mine_before: 지난 회차에 내가 산 책 (뭐 읽지? 우리 동아리 탭. boughtOn = 마지막으로 산 회차 달). 다시 요청하지 않게 버튼 대신 표시
  * - off_category: 검색 결과에서 운영진이 고른 분야(allowedCategories) 밖의 책. 분야를 모르면 막지 않는다 (링크 요청처럼)
  * - over_limit: 한 권이 1인 한도 자체를 넘음, over: 남은 금액(한도 − 요청 − 커피 예약)보다 비쌈
  */
 export function cardState(
-  book: { isbn: string | null; price: number; category?: string | null },
+  book: { isbn: string | null; price: number; category?: string | null; boughtOn?: string | null },
   ctx: {
     cycle: { budget: number; remaining: number } | null;
     canRequest: boolean;
@@ -158,6 +160,7 @@ export function cardState(
   },
 ): CardState {
   if (book.isbn && ctx.requestedIsbns.has(book.isbn)) return { kind: "mine" };
+  if (book.boughtOn) return { kind: "mine_before", month: book.boughtOn };
   if (ctx.allowedCategories && book.category && !ctx.allowedCategories.has(book.category)) return { kind: "off_category", category: book.category };
   if (!ctx.cycle) return { kind: "no_cycle" };
   if (!ctx.canRequest) return { kind: "locked" };

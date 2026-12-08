@@ -15,6 +15,8 @@ const MEMBER_NAV: NavItem[] = [
   { href: "/", label: "홈" },
   { href: "/requests", label: "구매 요청" },
   { href: "/journal", label: "일지 쓰기", short: "일지" },
+  // 하단 탭엔 자리가 없어 뭐 읽지?(구매 요청)에서 들어간다. 연말 결산(/best/2026)도 이 아래
+  { href: "/best", label: "동아리 베스트", noTab: true },
   { href: "/me", label: "내 기록" },
   // 모바일 하단 탭은 자리가 모자라 넣지 않는다. 내 기록 맨 위 벌점 줄에서 들어간다
   { href: "/penalties", label: "벌점", noTab: true },
@@ -28,8 +30,8 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/settings", label: "설정" },
 ];
 
-/** yes24 자료를 보여 주는 화면 (뭐 읽지? 추천 목록, 모두의 일지 표지). 푸터 크레딧 맨 앞에 출처를 붙인다 */
-const YES24_PATHS = ["/requests/discover", "/journals"];
+/** yes24 자료를 보여 주는 화면 (뭐 읽지? 추천 목록, 모두의 일지·동아리 베스트 표지). 푸터 크레딧 맨 앞에 출처를 붙인다 */
+const YES24_PATHS = ["/requests/discover", "/journals", "/best"];
 
 export const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
@@ -62,9 +64,11 @@ export function AppShell({
   // 보기 전용도 운영 화면을 운영진과 똑같이 본다 (버튼만 비활성화)
   const staff = me.isAdmin || me.isViewer;
   const tabs: NavItem[] = [...MEMBER_NAV.filter((t) => !t.noTab), ...(staff ? [{ href: "/admin/rounds", label: "운영" }] : [])];
-  // 탭에 없는 화면은 들어오는 탭에 불을 켠다 (운영 화면 → 운영, 벌점 → 내 기록)
+  // 탭에 없는 화면은 들어오는 탭에 불을 켠다 (운영 화면 → 운영, 벌점 → 내 기록, 동아리 베스트·결산 → 구매 요청)
   const tabActive = (href: string) =>
-    href.startsWith("/admin") ? isActive(pathname, "/admin") : navActive(href) || (href === "/me" && isActive(pathname, "/penalties"));
+    href.startsWith("/admin")
+      ? isActive(pathname, "/admin")
+      : navActive(href) || (href === "/me" && isActive(pathname, "/penalties")) || (href === "/requests" && isActive(pathname, "/best"));
   const yes24Credit = yes24 && YES24_PATHS.some((p) => isActive(pathname, p));
   const initial = me.name.slice(-2, -1) || me.name[0];
   const signout = (

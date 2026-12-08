@@ -6,7 +6,8 @@ import { Icon } from "@/components/icon";
 import { PenaltyPips } from "@/components/penalty-pips";
 import { requireMe } from "@/lib/auth";
 import { STORE_NAME } from "@/lib/books/parse-store-url";
-import { listCycles, listPenalties, myBudgets, myCoffee, myJournals, myPhotoCycles, myRequestsAll } from "@/lib/data";
+import { recapSeason } from "@/lib/club-best";
+import { listCycles, listPenalties, myBudgets, myCoffee, myJournals, myPhotoCycles, myRequestsAll, requestCount } from "@/lib/data";
 import { kstToday, md, roundLabel, won } from "@/lib/format";
 import { PENALTY_OUT, penaltyStanding } from "@/lib/penalties";
 
@@ -20,6 +21,11 @@ export default async function MePage() {
   ]);
   const mine = cycles.filter((c) => budgets.has(c.id) || requests.some((r) => r.cycle_id === c.id));
   const penaltyTotal = penalties.reduce((a, p) => a + p.points, 0);
+  // 결산 기간(12월 ~ 1월)엔 맨 위에 결산 줄: 폰 하단 탭에 동아리 베스트가 없어 공지 창을 닫은 사람이 다시 찾는 길
+  const recapYear = recapSeason(today);
+  const yearCycles = recapYear === null ? [] : cycles.filter((c) => c.month.startsWith(`${recapYear}-`)).map((c) => c.id);
+  const clubCount = await requestCount(yearCycles).catch(() => 0);
+  const myCount = requests.filter((r) => yearCycles.includes(r.cycle_id)).length;
 
   return (
     <>
@@ -29,6 +35,13 @@ export default async function MePage() {
           <p className="page-sub">회차별 요청·일지·잔액. 회차 이름은 읽는 달 기준이에요.</p>
         </div>
       </div>
+      {recapYear !== null && clubCount > 0 && (
+        <Link className="yr-strip" href={`/best/${recapYear}`}>
+          <span className="lbl">{recapYear} 결산</span>
+          <span className="msg">{recapYear === Number(today.slice(0, 4)) ? "올해" : `${recapYear}년`} 우리는 {won(clubCount)}권{me.isViewer ? "" : ` · 나는 ${myCount}권`}</span>
+          <span className="go">보기<Icon name="chevR" /></span>
+        </Link>
+      )}
       {/* 모바일 하단 탭에는 벌점이 없어 여기서 들어간다 */}
       <Link className="pen-strip" href="/penalties">
         <span className="lbl">내 벌점</span>

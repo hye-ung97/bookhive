@@ -68,6 +68,12 @@ describe("pickNews", () => {
     expect(pickNews([yes24], undefined, "2026-12-07", { staff: true, enabled: { yes24: false } })).toBeNull();
   });
 
+  it("항목에 needs가 있으면 그 기능이 꺼졌을 때 그 항목만 빠진다", () => {
+    const best: News = { id: "2026-12-08-club-best", date: "2026-12-08", items: [item("all", "best"), { ...item("all", "club-tab"), needs: "yes24" }] };
+    expect(titles(pickNews([best], undefined, "2026-12-08", member)!.latest)).toEqual(["best", "club-tab"]);
+    expect(titles(pickNews([best], undefined, "2026-12-08", { staff: false, enabled: { yes24: false } })!.latest)).toEqual(["best"]);
+  });
+
   it("내 항목이 없는 묶음은 세지 않는다 (운영진 기능만 바뀐 소식은 멤버에게 안 뜬다)", () => {
     expect(pickNews([photos], undefined, "2026-11-20", member)).toBeNull();
     const got = pickNews([penalties, photos], undefined, "2026-11-20", member);
@@ -127,6 +133,14 @@ describe("NEWS (실제 소식 목록)", () => {
       for (const it of n.items) expect(it.href).toMatch(/^\/[a-z]/);
       for (const m of n.marks ?? []) expect(m).toMatch(/^\/[a-z]/);
     }
+  });
+
+  it("12/8 동아리 베스트 소식: 결산 · 동아리 베스트 · 우리 동아리 탭(yes24가 켜져 있을 때), 목차 NEW는 동아리 베스트", () => {
+    const got = pickNews(NEWS, undefined, "2026-12-08", member);
+    expect(got?.latest.id).toBe("2026-12-08-club-best");
+    expect(got?.latest.items.map((it) => it.href)).toEqual(["/best/2026", "/best", "/requests/discover?tab=club"]);
+    expect(pickNews(NEWS, undefined, "2026-12-08", { staff: false, enabled: { yes24: false } })?.latest.items.map((it) => it.href)).toEqual(["/best/2026", "/best"]);
+    expect(newMarks(NEWS, "2026-12-08", member)).toContain("/best");
   });
 
   it("12/7 yes24 소식: 멤버 2개, 운영진·보기 전용 4개", () => {
