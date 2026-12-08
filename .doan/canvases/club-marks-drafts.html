@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="doan:canvas" content="club-marks-drafts">
+<meta name="doan:width" content="1960">
+<title>yes24 목록 · 동아리 기록 시안</title>
+<link rel="stylesheet" href="../../src/app/globals.css">
+<style>
+/* 앱 글꼴: layout.tsx의 next/font(Pretendard) 대신 같은 파일을 직접 */
+@font-face { font-family: "Pretendard Variable"; src: url("../../src/app/fonts/PretendardVariable.woff2") format("woff2-variations"); font-weight: 45 920; font-display: swap; }
+:root { --font-pretendard: "Pretendard Variable"; }
+
+/* Tailwind preflight 중 화면에 보이는 것만 (globals.css 첫 줄 @import "tailwindcss"는 캔버스에서 풀리지 않는다) */
+*, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
+button, input, select { font: inherit; color: inherit; background: transparent; }
+ol, ul { list-style: none; }
+h1, h2, h3, h4 { font-size: inherit; font-weight: inherit; }
+a { color: inherit; text-decoration: inherit; }
+table { border-collapse: collapse; }
+svg { display: block; vertical-align: middle; }
+
+/* globals.css의 화면 높이 단위(vh)는 보드 전체 높이로 풀리므로 픽셀로 덮는다 */
+.shell { min-height: 0; }
+.side-inner { position: static; height: auto; min-height: 100%; }
+
+/* ───────── 보드 ───────── */
+body { background: var(--fill2); }
+.board { width: 1960px; padding: 96px 80px; display: flex; flex-direction: column; gap: 112px; }
+/* 프레임 위쪽은 Doan이 프레임 제목을 그리는 자리라 비워 둔다. 설명 캡션은 프레임 아래에 둔다 */
+.frames { display: flex; flex-wrap: wrap; gap: 120px 64px; align-items: flex-start; }
+.fw { display: flex; flex-direction: column; gap: 16px; }
+.fw > .cap { order: 2; }
+.cap { max-width: 1280px; font: 700 14px/20px var(--font-sans); color: var(--ink); }
+.cap span { font-weight: 400; color: var(--ink2); }
+.nc.done { border-color: var(--ink2); color: var(--ink2); }
+.nc { display: inline-flex; align-items: center; height: 20px; margin-left: 6px; padding: 0 6px; border: 1px dashed var(--red); color: var(--red); font: 700 11px/1 var(--font-sans); vertical-align: 1px; white-space: nowrap; }
+.frame { position: relative; overflow: hidden; background: var(--bg); box-shadow: var(--shadow); }
+.desk { width: 1280px; }
+.desk .shell { min-height: 820px; }
+.mob { width: 390px; }
+.mob .shell { min-height: 844px; }
+.crop { padding: 32px 28px 36px; }
+.crop.w-desk { width: 1100px; }
+.crop.w-mob { width: 390px; padding: 20px 16px 24px; }
+.crop.w-form { width: 640px; }
+/* 지금 코드에 없는 것: 분홍 형광펜 */
+.is-new { background-color: var(--red-soft); box-shadow: 0 0 0 2px var(--red-soft); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.nw { background: var(--red-soft); box-shadow: 0 0 0 8px var(--red-soft); }
+
+/* 개요 */
+.brief { width: 1800px; padding: 56px 64px 60px; background: var(--bg); border: 2px solid var(--ink); }
+.brief h1 { font: 800 44px/52px var(--font-sans); letter-spacing: -0.03em; }
+.lead { margin-top: 14px; max-width: 108ch; font: 500 17px/28px var(--font-sans); color: var(--ink2); }
+.lead b { color: var(--ink); }
+.flow { margin-top: 32px; }
+.flow > li .st { display: inline-flex; margin-left: 8px; padding: 2px 6px; border: 1px solid currentColor; font: 700 11px/1 var(--font-sans); vertical-align: 2px; }
+.cmp { width: 100%; margin-top: 36px; }
+.cmp th, .cmp td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.cmp thead th { padding-top: 0; border-bottom: 2px solid var(--ink); font: 800 15px/22px var(--font-sans); color: var(--ink); }
+.cmp tbody th { width: 140px; font: 700 13px/22px var(--font-sans); color: var(--ink); }
+.cmp td b { color: var(--ink); }
+.cmp .rec { background: var(--fill); padding-left: 16px; }
+.cmp thead .rec { background: var(--ink); color: var(--on); }
+.cmp .rec + th, .cmp .rec + td { padding-left: 16px; }
+.brief-cols { margin-top: 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
+.brief-cols h3 { padding-bottom: 8px; border-bottom: 2px solid var(--ink); font: 800 15px/22px var(--font-sans); }
+.brief-cols li { padding: 10px 0; border-bottom: 1px solid var(--rule); font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.brief-cols li b { color: var(--ink); }
+.brief-cols .why li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; }
+.brief-cols .why li > i { font: 800 12px/22px var(--font-sans); font-style: normal; color: var(--ink); }
+.brief-cols .why li > i.warn { color: var(--red); }
+.brief-cols .ask li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 6px; }
+.brief-cols .ask li > i { font: 800 13px/22px var(--font-sans); font-style: normal; color: var(--red); }
+.brief-cols .ask li.pick { display: block; padding: 14px 16px; background: var(--ink); color: var(--on); border: 0; font-size: 15px; line-height: 24px; }
+.brief-cols .ask li.pick b { color: var(--on); }
+.brief-cols .ask li > span > em { display: block; margin-top: 4px; font-style: normal; color: var(--ink2); }
+.brief code, .spec code, .grp-top code { padding: 1px 4px; background: var(--fill); font: 500 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+.legend-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 28px; font: 500 13px/20px var(--font-sans); color: var(--ink2); }
+.legend-new > span { display: inline-flex; align-items: center; gap: 8px; }
+.legend-new i { display: inline-block; width: 28px; height: 16px; background: var(--red-soft); }
+
+/* 묶음 머리 */
+.grp { display: flex; flex-direction: column; gap: 88px; }
+.grp-top { display: grid; grid-template-columns: 88px 560px 1fr; gap: 32px; align-items: end; padding-bottom: 18px; border-bottom: 2px solid var(--ink); }
+.grp-top .no { font: 800 56px/56px var(--font-sans); letter-spacing: -0.04em; color: var(--past); }
+.grp-top h2 { font: 800 32px/40px var(--font-sans); letter-spacing: -0.02em; }
+.grp-top h2 em { font-style: normal; display: inline-flex; margin-left: 10px; padding: 3px 8px; background: var(--ink); color: var(--on); font: 800 13px/1 var(--font-sans); vertical-align: 8px; }
+.grp-top h2 em.opt { background: var(--bg); color: var(--ink); border: 2px solid var(--ink); padding: 1px 6px; }
+.grp-top .route { margin-top: 6px; font: 500 14px/20px var(--font-sans); color: var(--ink2); }
+.grp-top .notes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.grp-top .notes b { color: var(--ink); }
+.grp-top .notes div > b:first-child { display: block; margin-bottom: 4px; }
+
+/* 기준·구현 표 */
+.spec { width: 1280px; padding: 36px 40px 40px; }
+.spec h3 { padding-bottom: 10px; border-bottom: 2px solid var(--ink); font: 800 20px/28px var(--font-sans); }
+.spec h3 + p { margin-top: 10px; font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.spec h3 + p b { color: var(--ink); }
+.spec .tbl { width: 100%; margin-top: 8px; }
+.spec .tbl td { vertical-align: top; padding-top: 14px; padding-bottom: 14px; font-size: 13px; line-height: 20px; }
+.spec .tbl td:first-child { width: 190px; font-weight: 800; }
+.spec .tbl td:nth-child(2) { width: 330px; }
+.spec .tbl td:nth-child(3) { color: var(--ink2); }
+.spec .tbl td b { font-weight: 800; color: var(--ink); }
+.spec .tbl .same td:first-child::after { content: "지금 그대로"; display: block; margin-top: 4px; font: 600 11px/14px var(--font-sans); color: var(--ink2); }
+.spec .demo { display: grid; gap: 8px; justify-items: stretch; max-width: 300px; }
+.spec .demo .dc-done { min-height: 0; }
+.spec .demo .none { font: 500 12px/18px var(--font-sans); color: var(--past); }
+.spec .sub { margin-top: 36px; }
+pre.code { margin-top: 12px; padding: 16px 18px; background: var(--fill); border-left: 4px solid var(--ink); overflow: hidden; font: 500 12px/19px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); white-space: pre; }
+pre.code .c { color: var(--ink2); }
+.pipe { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-top: 18px; }
+.pipe > div { position: relative; padding: 14px 16px 16px; border: 2px solid var(--ink); font: 400 13px/20px var(--font-sans); color: var(--ink2); }
+.pipe > div + div { border-left: 0; }
+.pipe > div + div::before { content: "→"; position: absolute; left: -11px; top: 12px; width: 20px; height: 20px; display: grid; place-items: center; background: var(--bg); font: 800 14px/1 var(--font-sans); color: var(--ink); }
+.pipe b { display: block; margin-bottom: 4px; font: 800 14px/20px var(--font-sans); color: var(--ink); }
+.pipe code { font-size: 11px; }
+.pipe .pipe-tag { display: flex; width: fit-content; margin-top: 8px; padding: 2px 6px; border: 1px solid var(--ink2); font: 700 11px/14px var(--font-sans); color: var(--ink2); }
+.pipe .pipe-tag.new { border: 1px dashed var(--red); color: var(--red); }
+
+/* 표지 자리: 실제로는 yes24 표지 이미지(cover). 시안에서는 무채색 판형 몇 가지로 대신한다 */
+.cv { position: relative; display: flex; flex-direction: column; justify-content: space-between; aspect-ratio: 2 / 3; padding: 12px 11px; overflow: hidden; border: 1px solid var(--rule); background: var(--fill); color: var(--ink); }
+.cv b { font: 800 15px/19px var(--font-sans); letter-spacing: -0.02em; word-break: keep-all; }
+.cv small { font: 600 10px/12px var(--font-sans); }
+.cv.v1 { background: var(--ink); border-color: var(--ink); color: var(--on); }
+.cv.v2 { background: var(--fill2); border-color: var(--fill2); }
+.cv.v3 { background: repeating-linear-gradient(135deg, var(--fill2) 0 6px, var(--bg) 6px 12px); }
+.cv.v4 { background: var(--bg); border: 2px solid var(--ink); }
+.cv.v5 { background: var(--past); border-color: var(--past); }
+.cv.v6 { background: linear-gradient(var(--bg) 0 58%, var(--ink) 58%); border-color: var(--ink); }
+.cv.v6 small { color: var(--on); }
+.cv.sm { padding: 0; }
+.dc.is-dim .cv { opacity: 0.45; }
+/* 순위 배지가 판형 글자를 가리지 않게 (실제 표지 이미지에는 필요 없음) */
+.dc-cv .cv { padding-top: 36px; }
+
+/* ───────── 새로 그린 것 (코드에 없음) ───────── */
+
+/* A · 카드 줄: 우리 동아리 탭의 dc-w · bt-who 줄을 그대로 (globals.css) */
+.dc-w.is-new { align-self: flex-start; }
+
+/* B · 표지 아래 띠 */
+.dc-band { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; background: var(--ink); color: var(--on); font: 800 12px/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.dc-band .ic { width: 13px; height: 13px; flex: none; }
+.dc-band span { font-weight: 500; opacity: 0.75; }
+.dc.is-dim .dc-band { opacity: 0.45; }
+/* 새로 생기는 자리 표시(분홍 테두리) · 어두운 표지와 띠를 가르는 윗선 */
+.dc-band { border-top: 1px solid color-mix(in srgb, var(--on) 45%, transparent); box-shadow: 0 0 0 3px var(--red-soft); }
+
+/* C · 요청 폼 검색 목록 (목록을 칸 아래로 밀어 크롭 안에 다 보이게) */
+.form-crop .cb-pop { position: static; margin-top: 4px; }
+
+/* 상태 표 · 미니 카드 */
+.mini { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--rule); background: var(--bg); }
+.mini .dc-t { font-size: 14px; line-height: 20px; }
+.mini .dc-acts { padding-top: 2px; }
+
+/* 모바일 폭 */
+@container app (max-width: 767px) {
+  .cv:not(.sm) { padding: 8px 7px; }
+  .dc-cv .cv:not(.sm) { padding-top: 28px; }
+  .cv b { font-size: 10px; line-height: 13px; }
+  .cv small { display: none; }
+  /* 줄 목록에선 표지 칸이 글 줄 높이만큼 늘어나 띠가 표지 밖으로 나가지 않게 위로 붙인다 */
+  .dc-cv { align-self: start; }
+  .dc-band { height: 20px; gap: 3px; padding: 0 5px; font-size: 11px; }
+  .dc-band .ic { width: 11px; height: 11px; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- source: src/components/icon.tsx -->
+  <defs>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-chevL" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-arrowR" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  </defs>
+</svg>
+
+<div class="board">
+
+  <!-- ═══════════ 개요 ═══════════ -->
+  <section class="brief" data-doan-frame="brief" data-doan-title="개요 · yes24 목록에 동아리 기록">
+    <h1>베스트셀러·검색에서도 “동아리 몇 명이 골랐나 · 내가 언제 샀나”</h1>
+    <p class="lead">지금은 이 두 가지를 뭐 읽지? <b>‘우리 동아리’ 탭에서만</b> 보여 줘요. 베스트셀러·스테디셀러·신간·검색 결과 카드는 동아리 기록을 읽지 않아서, <b>지난 회차에 내가 산 책에도 [이 책 요청하기]가 그대로</b> 떠요(이번 회차 요청만 “이미 요청했어요”로 막혀요). 우리 동아리 탭이 쓰는 기록(<code>clubBestData()</code>)과 같은 책 묶기(<code>groupBooks()</code>)를 yes24 카드에도 붙이면 <b>DB를 바꾸지 않고</b> 모든 목록에서 보여 줄 수 있어요.</p>
+    <ol class="phase flow">
+      <li class="now"><b>A · 카드에 한 줄 <span class="st">구현 · 12/8</span></b>저자 아래 “동아리 3명”. 내가 산 책은 요청 버튼 위에 “내가 샀어요 · 25년 11월” (막지 않아요).</li>
+      <li><b>B · 표지 아래 띠 <span class="st">채택 안 함</span></b>표지 아래쪽에 검은 띠 “동아리 3명”. 표지만 훑어도 눈에 띄지만 표지를 가리고, 모바일 작은 표지에선 숫자만 들어가요.</li>
+      <li><b>더하기 · 요청 폼 검색 목록 <span class="st">구현 · 12/8</span></b>책 요청 폼 링크 칸에 제목을 쳤을 때 뜨는 5권에도 같은 표시. 내가 산 책도 고를 수 있어요.</li>
+    </ol>
+
+    <table class="cmp">
+      <thead>
+        <tr><th></th><th class="rec">A · 카드에 한 줄 (구현)</th><th>B · 표지 아래 띠 (채택 안 함)</th><th>더하기 · 요청 폼 검색 목록 (구현)</th></tr>
+      </thead>
+      <tbody>
+        <tr><th>보이는 곳</th><td class="rec">뭐 읽지? 베스트셀러 · 스테디셀러 · 신간 · 검색 결과 카드</td><td>A와 같은 곳, 표지 위</td><td>책 요청 → 링크 칸에 제목 → 목록 5권</td></tr>
+        <tr><th>보여 주는 것</th><td class="rec">“동아리 N명” 한 줄 + 내가 산 책은 버튼 위에 “내가 샀어요 · 25년 11월”</td><td>표지 띠 “동아리 N명” + 내가 산 책은 A와 같은 버튼 자리 표시</td><td>줄 아래 “· 동아리 N명”, 오른쪽에 “내가 샀어요 · 25년 11월”</td></tr>
+        <tr><th>잘 맞는 때</th><td class="rec"><b>“이거 우리 중에 읽은 사람 있나?”</b>를 고르는 자리에서 바로</td><td>표지만 빠르게 훑을 때</td><td>뭐 읽지?를 거치지 않고 바로 요청할 때</td></tr>
+        <tr><th>아쉬운 점</th><td class="rec">맞는 카드만 한 줄 길어져요 (버튼은 아래로 맞춰져 줄이 흐트러지지 않아요)</td><td>표지 그림을 가려요. 순위 배지와 위아래로 둘이라 붐벼요. 모바일 76px 표지엔 숫자만</td><td>API 응답에 한 칸 더 (<code>/api/books/search</code>)</td></tr>
+        <tr><th>크기</th><td class="rec"><b>작음</b> · 우리 동아리 탭의 줄·카드 상태를 그대로</td><td><b>작음</b> · 띠 하나</td><td><b>작음</b></td></tr>
+      </tbody>
+    </table>
+
+    <div class="brief-cols">
+      <div class="why">
+        <h3>왜 좋은가 · 조심할 것</h3>
+        <ul>
+          <li><i>좋아요</i><span><b>예전에 산 책인 걸 고르는 자리에서 알려 줘요.</b> 지금은 우리 동아리 탭에서만 보여서, 베스트셀러에서 1위 책을 보면 예전에 산 걸 잊고 또 요청할 수 있어요. 막지는 않아요 — 다시 사고 싶을 수도 있어서.</span></li>
+          <li><i>좋아요</i><span><b>“우리 중에 읽은 사람?”이 고르는 자리에서 바로 보여요.</b> 많이 겹치면 피하거나, 반대로 같이 이야기할 책으로 고를 수 있어요.</span></li>
+          <li><i>좋아요</i><span><b>공개 범위는 그대로.</b> 요청은 이미 멤버 모두에게 공개(RLS)예요. 카드엔 이름 없이 수만 써요. 누가 골랐는지는 동아리 베스트에서.</span></li>
+          <li><i class="warn">조심</i><span><b>제목으로 맞출 때 다른 책이 붙을 수 있어요.</b> ISBN이 같거나, <b>제목(괄호 뺌) + 첫 작가</b>가 같을 때만 같은 책으로 봐요. 리커버·양장·개정판은 붙고, 작가가 다른 같은 제목은 안 붙어요.</span></li>
+          <li><i class="warn">조심</i><span><b>목록을 열 때마다 동아리 기록을 한 번 더 읽어요.</b> yes24 목록과 나란히 받아서 기다림이 늘지 않게 해요. 우리 동아리 탭이 지금 매번 읽는 것과 같은 양이에요.</span></li>
+          <li><i class="warn">조심</i><span><b>카드가 붐비지 않게.</b> 동아리가 고른 책에만 한 줄. 대부분의 베스트셀러 카드는 지금 그대로예요.</span></li>
+        </ul>
+      </div>
+      <div class="ask">
+        <h3>정한 것 · 12/8 구현</h3>
+        <ul>
+          <li class="pick"><b>A · 카드에 한 줄로 만들었어요.</b> B(표지 띠)는 표지를 가려서 채택하지 않았어요. 요청 폼 검색 목록에도 같이 넣었어요.</li>
+          <li><i>Q1</i><span><b>내가 산 책도 요청 버튼은 그대로.</b> 다시 사고 싶을 수도 있어서 막지 않고 버튼 위에 “내가 샀어요 · 25년 11월”만. 우리 동아리 탭도 같이 바꿨어요(전엔 버튼 대신 표시).</span></li>
+          <li><i>Q2</i><span><b>세는 단위는 “동아리 N명”.</b><em>우리 동아리 탭은 순위를 권으로 매겨 그대로 “7권”이에요.</em></span></li>
+          <li><i>Q3</i><span><b>요청 폼 검색 목록에도 넣었어요.</b> 줄에 “· 동아리 N명”, 오른쪽에 “내가 샀어요 · 25년 11월”. 고를 수는 그대로예요.</span></li>
+          <li><i>Q4</i><span><b>일지 수는 보여 주지 않아요.</b> yes24 목록·검색·요청 폼에는 “동아리 N명”만. 일지 수는 우리 동아리 탭·동아리 베스트에서.</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="legend-new"><span><i></i>분홍 바탕 = 이번에 새로 생긴 자리 (A·요청 폼은 12/8 코드로 옮김, B는 코드에 없음)</span><span>나머지는 지금 화면 그대로예요. 표지는 자리만, 책·사람·숫자·가격은 예시예요. 이서연 기준: 2027년 1월 회차에 “작별하지 않는다” 15,120원 요청, 남은 14,880원.</span></p>
+  </section>
+
+  <!-- ═══════════ A 카드에 한 줄 ═══════════ -->
+  <section class="grp" data-doan-id="g-a">
+    <div class="grp-top">
+      <span class="no">A</span>
+      <div><h2>카드에 한 줄<em>구현 · 12/8</em></h2><p class="route">/requests/discover?tab=best · ?q=한강 → 같은 카드 → 같은 확인창</p></div>
+      <div class="notes">
+        <div><b>바뀌는 것</b>동아리가 고른 책이면 저자 아래 “동아리 7명” (우리 동아리 탭의 줄과 같은 모양, 단위는 명 · 일지 수는 빼요). 지난 회차에 내가 산 책이면 요청 버튼 위에 “내가 샀어요 · 25년 11월” (버튼은 그대로, 다시 살 수 있어요). 탭 머리 안내 끝에 “이 중 동아리가 고른 책 N권”.</div>
+        <div><b>그대로인 것</b>카드 모양·순위 배지·정가 취소선·확인창·한도 계산, 이번 회차 “이미 요청했어요”. 동아리가 안 고른 책 카드는 한 줄도 늘지 않아요. 우리 동아리 탭은 “내가 샀어요”만 같은 한 줄로 바뀌어요(이제 막지 않아요).</div>
+      </div>
+    </div>
+    <div class="frames">
+
+      <!-- A 데스크톱 · 베스트셀러 -->
+      <div class="fw">
+        <p class="cap">A · 데스크톱 1280 · 베스트셀러 탭 · 소설/시/희곡 <span>· 1위는 동아리 7명이 골랐고 나도 25년 11월에 샀어요 · 4위는 이번 회차에 요청한 책 · 8위는 나만 산 책이라 수 줄 없이 “내가 샀어요”만 (남은 금액보다 비싸 버튼만 잠김) · 내가 산 책도 요청 버튼은 그대로</span><span class="nc done">분홍 = 12/8 새로 생긴 자리</span></p>
+        <div class="frame desk app-frame" data-doan-frame="a-desktop" data-doan-title="A 베스트셀러 · 데스크톱" data-doan-implements="src/app/(app)/requests/discover/page.tsx">
+          <div class="shell">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#">홈</a><a class="nav" href="#" aria-current="page">구매 요청</a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                </nav>
+                <div class="who"><b>이서연</b>멤버</div>
+              </div>
+            </aside>
+            <div class="maincol">
+              <main>
+                <div class="page-head">
+                  <div>
+                    <a class="dc-back" href="#"><svg class="ic"><use href="#i-chevL"/></svg>책 요청</a>
+                    <h1 class="t-title">뭐 읽지?</h1>
+                    <p class="page-sub">동아리가 고른 책이나 yes24 추천 목록에서 고르거나 제목·작가로 찾아 바로 요청해요. 표지를 누르면 yes24 상품 페이지가 열려요. 금액은 yes24 판매가예요.</p>
+                  </div>
+                </div>
+
+                <div class="dc-budget">
+                  <div class="dc-bud-k"><span>2027년 1월 회차에 담을 수 있는 금액</span><b>14,880<small>원</small></b></div>
+                  <div class="dc-bud-g">
+                    <div class="gauge" role="meter" aria-valuenow="15120" aria-valuemax="30000"><span class="g-used" style="width:50.4%"></span></div>
+                    <div class="legend"><span><i class="sw-used"></i>요청 1권 <b>15,120</b></span><span>남음 <b>14,880</b></span><span>한도 30,000</span></div>
+                  </div>
+                  <div class="dc-bud-d">요청 마감 <b>12/12(토)</b><span class="dday">D-4</span></div>
+                </div>
+
+                <section class="block" aria-labelledby="ad-h">
+                  <form class="sx" role="search" onsubmit="return false">
+                    <div class="sx-box">
+                      <svg class="ic"><use href="#i-search"/></svg>
+                      <input class="input" type="search" placeholder="제목·작가·출판사·ISBN으로 찾기" aria-label="책 찾기">
+                    </div>
+                    <button class="btn btn-primary" type="submit">찾기</button>
+                  </form>
+                  <h2 class="sr-only" id="ad-h">추천 목록</h2>
+                  <div class="dc-ctrl">
+                    <div class="seg" role="group" aria-label="추천 목록">
+                      <a href="#">우리 동아리</a><a href="#" aria-current="true">베스트셀러</a><a href="#">스테디셀러</a><a href="#">주목할 신간</a>
+                    </div>
+                    <span class="hint">yes24 종합 베스트셀러 · 1시간마다 새로 받아요<span class="is-new" data-doan-id="a-hint"> · 이 중 동아리가 고른 책 6권</span></span>
+                  </div>
+                  <nav class="dc-cats" aria-label="분야">
+                    <a href="#" aria-current="true">소설/시/희곡</a><a href="#">에세이</a><a href="#">인문</a><a href="#">사회 정치</a><a href="#">자연과학</a>
+                  </nav>
+
+                  <ol class="dc-grid" data-doan-id="a-grid">
+                    <li class="dc" data-doan-id="a-card-mine">
+                      <a class="dc-cv" href="#"><span class="cv v1"><b>소년이 온다</b><small>한강</small></span><span class="dc-rank">1</span></a>
+                      <h3 class="dc-t">소년이 온다</h3>
+                      <p class="dc-a">한강 · 창비</p>
+                      <p class="dc-w is-new" data-doan-id="a-club-line"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 7명</span></p>
+                      <p class="dc-p"><b>13,500원</b><s>15,000</s></p>
+                      <div class="dc-acts"><p class="dc-had is-new" data-doan-id="a-had">내가 샀어요 · 25년 11월</p><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#"><span class="cv v4"><b>혼모노</b><small>성해나</small></span><span class="dc-rank">2</span></a>
+                      <h3 class="dc-t">혼모노</h3>
+                      <p class="dc-a">성해나 · 창비</p>
+                      <p class="dc-w is-new"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 2명</span></p>
+                      <p class="dc-p"><b>16,200원</b><s>18,000</s></p>
+                      <div class="dc-acts"><p class="dc-over">남은 금액보다 1,320원 비싸요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v2"><b>급류</b><small>정대건</small></span><span class="dc-rank">3</span></a>
+                      <h3 class="dc-t">급류</h3>
+                      <p class="dc-a">정대건 · 민음사</p>
+                      <p class="dc-p"><b>12,600원</b><s>14,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v6"><b>작별하지 않는다</b><small>한강</small></span><span class="dc-rank">4</span></a>
+                      <h3 class="dc-t">작별하지 않는다</h3>
+                      <p class="dc-a">한강 · 문학동네</p>
+                      <p class="dc-w is-new"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 5명</span></p>
+                      <p class="dc-p"><b>15,120원</b><s>16,800</s></p>
+                      <div class="dc-acts"><div class="dc-done"><span class="mark ok">이미 요청했어요</span><a class="link" href="#">내 요청</a></div></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v3"><b>모순</b><small>양귀자</small></span><span class="dc-rank">5</span></a>
+                      <h3 class="dc-t">모순</h3>
+                      <p class="dc-a">양귀자 · 쓰다</p>
+                      <p class="dc-w is-new"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 3명</span></p>
+                      <p class="dc-p"><b>11,700원</b><s>13,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v5"><b>첫 여름, 완주</b><small>김금희</small></span><span class="dc-rank">6</span></a>
+                      <h3 class="dc-t">첫 여름, 완주</h3>
+                      <p class="dc-a">김금희 · 무제</p>
+                      <p class="dc-p"><b>13,500원</b><s>15,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#"><span class="cv v4"><b>트렌드 코리아 2027</b><small>김난도 외</small></span><span class="dc-rank">7</span></a>
+                      <h3 class="dc-t">트렌드 코리아 2027</h3>
+                      <p class="dc-a">김난도 외 · 미래의창</p>
+                      <p class="dc-p"><b>19,800원</b><s>22,000</s></p>
+                      <div class="dc-acts"><p class="dc-over">남은 금액보다 4,920원 비싸요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+                    </li>
+                    <li class="dc is-dim" data-doan-id="a-card-only-me">
+                      <a class="dc-cv" href="#"><span class="cv v1"><b>단 한 번의 삶</b><small>김영하</small></span><span class="dc-rank">8</span></a>
+                      <h3 class="dc-t">단 한 번의 삶</h3>
+                      <p class="dc-a">김영하 · 복복서가</p>
+                      <p class="dc-p"><b>15,120원</b><s>16,800</s></p>
+                      <div class="dc-acts"><p class="dc-had is-new">내가 샀어요 · 26년 5월</p><p class="dc-over">남은 금액보다 240원 비싸요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v2"><b>구의 증명</b><small>최진영</small></span><span class="dc-rank">9</span></a>
+                      <h3 class="dc-t">구의 증명</h3>
+                      <p class="dc-a">최진영 · 은행나무</p>
+                      <p class="dc-p"><b>12,600원</b><s>14,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#"><span class="cv v3"><b>넥서스</b><small>유발 하라리</small></span><span class="dc-rank">10</span></a>
+                      <h3 class="dc-t">넥서스</h3>
+                      <p class="dc-a">유발 하라리 · 김영사</p>
+                      <p class="dc-w is-new"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 2명</span></p>
+                      <p class="dc-p"><b>24,300원</b><s>27,000</s></p>
+                      <div class="dc-acts"><p class="dc-over">남은 금액보다 9,420원 비싸요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+                    </li>
+                  </ol>
+                  <div class="dc-more"><a class="btn" href="#">더 보기 · 21–40위</a></div>
+                </section>
+              </main>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- A 검색 결과 -->
+      <div class="fw">
+        <p class="cap">A · 검색 결과 ‘한강’ (데스크톱 본문만) <span>· 3번째 “채식주의자 (리커버 특별판)”은 동아리가 산 판과 ISBN이 달라도 제목(괄호 뺌)·첫 작가가 같아 같은 책으로 세요 · “흰”·“빛과 실”은 아무도 안 골라 그대로</span><span class="nc done">분홍 = 12/8 새로 생긴 자리</span></p>
+        <div class="frame crop w-desk app-frame" data-doan-frame="a-search" data-doan-title="A 검색 결과 · 데스크톱" data-doan-implements="src/app/(app)/requests/discover/page.tsx">
+          <section class="block" aria-labelledby="as-h">
+            <form class="sx" role="search" onsubmit="return false">
+              <div class="sx-box">
+                <svg class="ic"><use href="#i-search"/></svg>
+                <input class="input" type="search" value="한강" aria-label="책 찾기">
+                <button class="icon-btn" type="button" aria-label="검색어 지우기"><svg class="ic"><use href="#i-x"/></svg></button>
+              </div>
+              <button class="btn btn-primary" type="submit">찾기</button>
+            </form>
+            <div class="sr-head">
+              <div>
+                <h2 class="t-heading" id="as-h">‘한강’ 검색 결과<small>214권</small></h2>
+                <p class="hint">yes24 국내도서에서 찾아요 · 품절·절판은 빼고 보여요 · 요청은 운영진이 정한 분야의 책만 돼요<span class="is-new"> · 이 중 동아리가 고른 책 3권</span></p>
+              </div>
+              <div class="sr-tools">
+                <div class="seg" role="group" aria-label="정렬"><a href="#" aria-current="true">정확도순</a><a href="#">신간순</a></div>
+                <a class="link" href="#">추천 목록으로</a>
+              </div>
+            </div>
+            <ol class="dc-grid">
+              <li class="dc">
+                <a class="dc-cv" href="#"><span class="cv v1"><b>소년이 온다</b><small>한강</small></span></a>
+                <h3 class="dc-t">소년이 온다</h3>
+                <p class="dc-a">한강 · 창비 · 2014</p>
+                <p class="dc-w is-new"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 7명</span></p>
+                <p class="dc-p"><b>13,500원</b><s>15,000</s></p>
+                <div class="dc-acts"><p class="dc-had is-new">내가 샀어요 · 25년 11월</p><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+              </li>
+              <li class="dc">
+                <a class="dc-cv" href="#"><span class="cv v6"><b>작별하지 않는다</b><small>한강</small></span></a>
+                <h3 class="dc-t">작별하지 않는다</h3>
+                <p class="dc-a">한강 · 문학동네 · 2021</p>
+                <p class="dc-w is-new"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 5명</span></p>
+                <p class="dc-p"><b>15,120원</b><s>16,800</s></p>
+                <div class="dc-acts"><div class="dc-done"><span class="mark ok">이미 요청했어요</span><a class="link" href="#">내 요청</a></div></div>
+              </li>
+              <li class="dc" data-doan-id="as-edition">
+                <a class="dc-cv" href="#"><span class="cv v4"><b>채식주의자</b><small>리커버 특별판</small></span></a>
+                <h3 class="dc-t">채식주의자 (리커버 특별판)</h3>
+                <p class="dc-a">한강 · 창비 · 2022</p>
+                <p class="dc-w is-new"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 4명</span></p>
+                <p class="dc-p"><b>13,500원</b><s>15,000</s></p>
+                <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+              </li>
+              <li class="dc">
+                <a class="dc-cv" href="#"><span class="cv v2"><b>흰</b><small>한강</small></span></a>
+                <h3 class="dc-t">흰</h3>
+                <p class="dc-a">한강 · 문학동네 · 2018</p>
+                <p class="dc-p"><b>12,600원</b><s>14,000</s></p>
+                <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+              </li>
+              <li class="dc">
+                <a class="dc-cv" href="#"><span class="cv v5"><b>빛과 실</b><small>한강</small></span></a>
+                <h3 class="dc-t">빛과 실</h3>
+                <p class="dc-a">한강 · 문학과지성사 · 2025</p>
+                <p class="dc-p"><b>13,500원</b><s>15,000</s></p>
+                <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+              </li>
+            </ol>
+          </section>
+        </div>
+      </div>
+
+      <!-- A 모바일 -->
+      <div class="fw">
+        <p class="cap">A · 모바일 390 · 베스트셀러 <span>· 줄 목록에서도 같은 자리(저자 아래) 한 줄 · 안내는 모바일에서 짧게</span><span class="nc done">분홍 = 12/8 새로 생긴 자리</span></p>
+        <div class="frame mob app-frame" data-doan-frame="a-mobile" data-doan-title="A 베스트셀러 · 모바일" data-doan-implements="src/app/(app)/requests/discover/page.tsx">
+          <div class="shell">
+            <div class="maincol">
+              <header class="appbar"><a class="logo" href="#">시끌북적</a><div class="appbar-right"><span class="mono" aria-hidden="true">서</span></div></header>
+              <main>
+                <div class="page-head">
+                  <div>
+                    <a class="dc-back" href="#"><svg class="ic"><use href="#i-chevL"/></svg>책 요청</a>
+                    <h1 class="t-title">뭐 읽지?</h1>
+                  </div>
+                </div>
+                <div class="dc-budget">
+                  <div class="dc-bud-k"><span>2027년 1월 회차에 담을 수 있는 금액</span><b>14,880<small>원</small></b></div>
+                  <div class="dc-bud-d">마감 <b>12/12</b><span class="dday">D-4</span></div>
+                  <div class="dc-bud-g"><div class="gauge"><span class="g-used" style="width:50.4%"></span></div></div>
+                </div>
+                <section class="block" aria-labelledby="am-h">
+                  <form class="sx" role="search" onsubmit="return false">
+                    <div class="sx-box">
+                      <svg class="ic"><use href="#i-search"/></svg>
+                      <input class="input" type="search" placeholder="제목·작가·ISBN" aria-label="책 찾기">
+                    </div>
+                    <button class="btn btn-primary" type="submit" aria-label="찾기"><svg class="ic"><use href="#i-search"/></svg></button>
+                  </form>
+                  <h2 class="sr-only" id="am-h">추천 목록</h2>
+                  <div class="dc-ctrl">
+                    <div class="seg" role="group" aria-label="추천 목록">
+                      <a href="#">동아리</a><a href="#" aria-current="true">베스트</a><a href="#">스테디</a><a href="#">신간</a>
+                    </div>
+                    <span class="hint">yes24 종합 베스트셀러<span class="is-new"> · 동아리가 고른 책 6권</span></span>
+                  </div>
+                  <nav class="dc-cats" aria-label="분야">
+                    <a href="#" aria-current="true">소설/시/희곡</a><a href="#">에세이</a><a href="#">인문</a><a href="#">사회 정치</a>
+                  </nav>
+                  <ol class="dc-grid">
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v1"><b>소년이 온다</b></span><span class="dc-rank">1</span></a>
+                      <h3 class="dc-t">소년이 온다</h3>
+                      <p class="dc-a">한강 · 창비</p>
+                      <p class="dc-w is-new"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 7명</span></p>
+                      <p class="dc-p"><b>13,500원</b><s>15,000</s></p>
+                      <div class="dc-acts"><p class="dc-had is-new">내가 샀어요 · 25년 11월</p><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#"><span class="cv v4"><b>혼모노</b></span><span class="dc-rank">2</span></a>
+                      <h3 class="dc-t">혼모노</h3>
+                      <p class="dc-a">성해나 · 창비</p>
+                      <p class="dc-w is-new"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 2명</span></p>
+                      <p class="dc-p"><b>16,200원</b><s>18,000</s></p>
+                      <div class="dc-acts"><p class="dc-over">남은 금액보다 1,320원 비싸요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v2"><b>급류</b></span><span class="dc-rank">3</span></a>
+                      <h3 class="dc-t">급류</h3>
+                      <p class="dc-a">정대건 · 민음사</p>
+                      <p class="dc-p"><b>12,600원</b><s>14,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v6"><b>작별하지 않는다</b></span><span class="dc-rank">4</span></a>
+                      <h3 class="dc-t">작별하지 않는다</h3>
+                      <p class="dc-a">한강 · 문학동네</p>
+                      <p class="dc-w is-new"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 5명</span></p>
+                      <p class="dc-p"><b>15,120원</b><s>16,800</s></p>
+                      <div class="dc-acts"><div class="dc-done"><span class="mark ok">이미 요청했어요</span><a class="link" href="#">내 요청</a></div></div>
+                    </li>
+                  </ol>
+                </section>
+              </main>
+            </div>
+            <nav class="tabs" aria-label="하단 메뉴"><a href="#">홈</a><a href="#" aria-current="page">구매 요청</a><a href="#">일지</a><a href="#">내 기록</a></nav>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════ B 표지 아래 띠 ═══════════ -->
+  <section class="grp" data-doan-id="g-b">
+    <div class="grp-top">
+      <span class="no">B</span>
+      <div><h2>표지 아래 띠<em class="opt">채택 안 함</em></h2><p class="route">A와 같은 자리 · 수는 표지 위로, 내가 산 책 표시는 A와 같은 버튼 자리</p></div>
+      <div class="notes">
+        <div><b>바뀌는 것</b>동아리가 고른 책이면 표지 아래쪽에 검은 띠 “동아리 7명”. 모바일 76px 표지에선 “7명”만. 카드 높이는 그대로예요.</div>
+        <div><b>아쉬운 점</b>실제 표지 그림의 아래쪽(작가·출판사 글자가 있는 자리)을 가려요. 위 순위 배지와 아래 띠가 한 표지에 둘. 띠 “7명”이 무엇의 수인지 처음엔 알기 어려워요.</div>
+      </div>
+    </div>
+    <div class="frames">
+
+      <div class="fw">
+        <p class="cap">B · 데스크톱 · 베스트셀러 첫 줄 (본문만) <span>· A 데스크톱과 같은 책 다섯 권</span><span class="nc">코드에 없음 · 채택 안 함</span></p>
+        <div class="frame crop w-desk app-frame" data-doan-frame="b-desktop" data-doan-title="B 표지 띠 · 데스크톱 (채택 안 함)">
+          <div class="dc-ctrl">
+            <div class="seg" role="group" aria-label="추천 목록"><a href="#">우리 동아리</a><a href="#" aria-current="true">베스트셀러</a><a href="#">스테디셀러</a><a href="#">주목할 신간</a></div>
+            <span class="hint">yes24 종합 베스트셀러 · 1시간마다 새로 받아요<span class="is-new"> · 이 중 동아리가 고른 책 6권</span></span>
+          </div>
+          <ol class="dc-grid" style="margin-top:24px">
+            <li class="dc">
+              <a class="dc-cv" href="#"><span class="cv v1"><b>소년이 온다</b><small>한강</small></span><span class="dc-rank">1</span><span class="dc-band" data-doan-id="b-band"><svg class="ic"><use href="#i-users"/></svg>동아리 7명</span></a>
+              <h3 class="dc-t">소년이 온다</h3>
+              <p class="dc-a">한강 · 창비</p>
+              <p class="dc-p"><b>13,500원</b><s>15,000</s></p>
+              <div class="dc-acts"><p class="dc-had is-new">내가 샀어요 · 25년 11월</p><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+            </li>
+            <li class="dc is-dim">
+              <a class="dc-cv" href="#"><span class="cv v4"><b>혼모노</b><small>성해나</small></span><span class="dc-rank">2</span><span class="dc-band"><svg class="ic"><use href="#i-users"/></svg>동아리 2명</span></a>
+              <h3 class="dc-t">혼모노</h3>
+              <p class="dc-a">성해나 · 창비</p>
+              <p class="dc-p"><b>16,200원</b><s>18,000</s></p>
+              <div class="dc-acts"><p class="dc-over">남은 금액보다 1,320원 비싸요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+            </li>
+            <li class="dc">
+              <a class="dc-cv" href="#"><span class="cv v2"><b>급류</b><small>정대건</small></span><span class="dc-rank">3</span></a>
+              <h3 class="dc-t">급류</h3>
+              <p class="dc-a">정대건 · 민음사</p>
+              <p class="dc-p"><b>12,600원</b><s>14,000</s></p>
+              <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+            </li>
+            <li class="dc">
+              <a class="dc-cv" href="#"><span class="cv v6"><b>작별하지 않는다</b><small>한강</small></span><span class="dc-rank">4</span><span class="dc-band"><svg class="ic"><use href="#i-users"/></svg>동아리 5명</span></a>
+              <h3 class="dc-t">작별하지 않는다</h3>
+              <p class="dc-a">한강 · 문학동네</p>
+              <p class="dc-p"><b>15,120원</b><s>16,800</s></p>
+              <div class="dc-acts"><div class="dc-done"><span class="mark ok">이미 요청했어요</span><a class="link" href="#">내 요청</a></div></div>
+            </li>
+            <li class="dc">
+              <a class="dc-cv" href="#"><span class="cv v3"><b>모순</b><small>양귀자</small></span><span class="dc-rank">5</span><span class="dc-band"><svg class="ic"><use href="#i-users"/></svg>동아리 3명</span></a>
+              <h3 class="dc-t">모순</h3>
+              <p class="dc-a">양귀자 · 쓰다</p>
+              <p class="dc-p"><b>11,700원</b><s>13,000</s></p>
+              <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+            </li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="fw">
+        <p class="cap">B · 모바일 (목록만) <span>· 76px 표지라 띠엔 “7명”만</span><span class="nc">코드에 없음 · 채택 안 함</span></p>
+        <div class="frame crop w-mob app-frame" data-doan-frame="b-mobile" data-doan-title="B 표지 띠 · 모바일 (채택 안 함)">
+          <ol class="dc-grid">
+            <li class="dc">
+              <a class="dc-cv" href="#"><span class="cv v1"><b>소년이 온다</b></span><span class="dc-rank">1</span><span class="dc-band"><svg class="ic"><use href="#i-users"/></svg>7명</span></a>
+              <h3 class="dc-t">소년이 온다</h3>
+              <p class="dc-a">한강 · 창비</p>
+              <p class="dc-p"><b>13,500원</b><s>15,000</s></p>
+              <div class="dc-acts"><p class="dc-had is-new">내가 샀어요 · 25년 11월</p><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+            </li>
+            <li class="dc is-dim">
+              <a class="dc-cv" href="#"><span class="cv v4"><b>혼모노</b></span><span class="dc-rank">2</span><span class="dc-band"><svg class="ic"><use href="#i-users"/></svg>2명</span></a>
+              <h3 class="dc-t">혼모노</h3>
+              <p class="dc-a">성해나 · 창비</p>
+              <p class="dc-p"><b>16,200원</b><s>18,000</s></p>
+              <div class="dc-acts"><p class="dc-over">남은 금액보다 1,320원 비싸요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+            </li>
+            <li class="dc">
+              <a class="dc-cv" href="#"><span class="cv v2"><b>급류</b></span><span class="dc-rank">3</span></a>
+              <h3 class="dc-t">급류</h3>
+              <p class="dc-a">정대건 · 민음사</p>
+              <p class="dc-p"><b>12,600원</b><s>14,000</s></p>
+              <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+            </li>
+          </ol>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════ 더하기 · 요청 폼 검색 목록 ═══════════ -->
+  <section class="grp" data-doan-id="g-c">
+    <div class="grp-top">
+      <span class="no">+</span>
+      <div><h2>요청 폼 검색 목록에도<em>구현 · 12/8</em></h2><p class="route">/requests → 링크 칸에 ‘한강’ → yes24 5권 (<code>/api/books/search</code>)</p></div>
+      <div class="notes">
+        <div><b>바뀌는 것</b>줄 둘째 칸(저자 · 출판사 · 연도) 끝에 “· 동아리 7명”. 지난 회차에 내가 산 책은 오른쪽에 “내가 샀어요 · 25년 11월”, 줄은 그대로 고를 수 있어요. 고를 수 없는 까닭(이미 요청·금액·분야)이 있으면 그쪽을 먼저 적어요.</div>
+        <div><b>그대로인 것</b>5권 · 키보드 ↑↓ · 이미 요청·남은 금액 초과·한도·분야 밖 막기, 아래 [뭐 읽지?에서 모두 보기].</div>
+      </div>
+    </div>
+    <div class="frames">
+      <div class="fw">
+        <p class="cap">더하기 · 요청 폼 링크 칸 · ‘한강’을 치는 중 <span>· 1번째는 내가 산 책: “내가 샀어요”를 적되 고를 수 있어요, 2번째는 이번 회차에 요청한 책(지금 그대로)</span><span class="nc done">분홍 = 12/8 새로 생긴 자리</span></p>
+        <div class="frame crop w-form form-crop" data-doan-frame="c-form" data-doan-title="요청 폼 검색 목록 · 동아리 표시" data-doan-implements="src/app/(app)/requests/book-search-input.tsx">
+          <div class="field">
+            <label class="label" for="cf-url">책 링크 또는 제목 <small>yes24 · 교보문고 도서만</small></label>
+            <div class="cb">
+              <div class="sx-box">
+                <svg class="ic"><use href="#i-search"/></svg>
+                <input class="input on" id="cf-url" role="combobox" aria-expanded="true" aria-controls="cf-list" value="한강">
+                <button class="icon-btn" type="button" aria-label="지우기"><svg class="ic"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="cb-pop">
+                <p class="cb-cap">yes24에서 찾은 책 · 정확도순</p>
+                <ul class="cb-list" id="cf-list" role="listbox">
+                  <li role="option" data-doan-id="c-mine"><span class="cv sm v1"></span><span class="cb-t">소년이 온다</span><span class="cb-m">한강 · 창비 · 2014<span class="cb-club is-new"> · <svg class="ic"><use href="#i-users"/></svg>동아리 7명</span></span><span class="cb-p">13,500원</span><span class="cb-s is-new">내가 샀어요 · 25년 11월</span></li>
+                  <li role="option" class="is-off" aria-disabled="true"><span class="cv sm v6"></span><span class="cb-t">작별하지 않는다</span><span class="cb-m">한강 · 문학동네 · 2021<span class="cb-club is-new"> · <svg class="ic"><use href="#i-users"/></svg>동아리 5명</span></span><span class="cb-p">15,120원</span><span class="cb-s">이미 요청했어요</span></li>
+                  <li role="option" class="is-active" aria-selected="true"><span class="cv sm v4"></span><span class="cb-t">채식주의자 (리커버 특별판)</span><span class="cb-m">한강 · 창비 · 2022<span class="cb-club is-new"> · <svg class="ic"><use href="#i-users"/></svg>동아리 4명</span></span><span class="cb-p">13,500원</span><span class="cb-s">남는 1,380원</span></li>
+                  <li role="option"><span class="cv sm v2"></span><span class="cb-t">흰</span><span class="cb-m">한강 · 문학동네 · 2018</span><span class="cb-p">12,600원</span><span class="cb-s">남는 2,280원</span></li>
+                  <li role="option"><span class="cv sm v5"></span><span class="cb-t">빛과 실</span><span class="cb-m">한강 · 문학과지성사 · 2025</span><span class="cb-p">13,500원</span><span class="cb-s">남는 1,380원</span></li>
+                </ul>
+                <div class="cb-foot"><span>214권 중 5권 · 교보문고 책은 링크를 붙여 주세요</span><a class="link" href="#">뭐 읽지?에서 모두 보기<svg class="ic"><use href="#i-arrowR"/></svg></a></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 공통 · 상태 · 기준 ═══════════ -->
+  <section class="grp" data-doan-id="g-common">
+    <div class="grp-top">
+      <span class="no">·</span>
+      <div><h2>카드 상태 · 맞추는 기준</h2><p class="route">A·B·더하기 모두 같은 계산</p></div>
+      <div class="notes">
+        <div><b>수는 우리 동아리 탭·동아리 베스트와 같은 데서</b>기간은 늘 전체(우리 동아리 탭의 기간 칩과 상관없이). 지금 요청 받는 회차도 세요.</div>
+        <div><b>내가 샀어요는 막지 않는 한 줄</b>다시 사고 싶을 수도 있어 요청 버튼은 그대로 두고 버튼 위에 “내가 샀어요 · 25년 11월”만. 그래서 <code>cardState()</code>의 <code>mine_before</code>는 없앴고, 우리 동아리 탭도 같은 한 줄로 바꿨어요.</div>
+      </div>
+    </div>
+    <div class="frames">
+
+      <div class="fw">
+        <p class="cap">카드 상태 <span>· 어떤 경우에 무엇이 보이나</span></p>
+        <div class="frame spec" data-doan-frame="states" data-doan-title="카드 상태 · 경우별">
+          <h3>카드 상태</h3>
+          <p>가운데 칸이 카드의 저자 아래 · 버튼 자리에 보이는 것(A 기준). <b>“지금 그대로”</b>는 이번에 바뀌지 않은 모양, 나머지는 12/8에 코드로 옮겼어요.</p>
+          <table class="tbl">
+            <tbody>
+              <tr class="same"><td>동아리가 안 고른 책</td><td><div class="demo"><span class="none">(줄 없음)</span><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div></td><td>대부분의 베스트셀러가 이 경우. 카드가 지금과 똑같아요.</td></tr>
+              <tr><td>동아리가 고른 책</td><td><div class="demo"><p class="dc-w is-new"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 3명</span></p><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div></td><td><b>고른 사람 수</b>만(나간 멤버·나도 넣어요). 우리 동아리 탭·동아리 베스트와 같은 데서 세요. 이름·일지 수는 쓰지 않아요.</td></tr>
+              <tr><td>지난 회차에 내가 산 책</td><td><div class="demo"><p class="dc-w is-new"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 7명</span></p><p class="dc-had is-new">내가 샀어요 · 25년 11월</p><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div></td><td>요청 버튼은 그대로, 위에 한 줄만 (다시 사고 싶을 수도 있어서). 여러 번 샀으면 마지막으로 산 회차 달. “7명”에 나도 들어 있어요. 우리 동아리 탭도 같아요.</td></tr>
+              <tr><td>나만 산 책</td><td><div class="demo"><span class="none">(줄 없음)</span><p class="dc-had is-new">내가 샀어요 · 26년 5월</p><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div></td><td>“동아리 1명”은 나라서 수 줄은 빼요. 동아리 수는 <b>다른 사람이 한 명이라도</b> 골랐을 때만.</td></tr>
+              <tr class="same"><td>이번 회차에 내가 요청한 책</td><td><div class="demo"><p class="dc-w is-new"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 5명</span></p><div class="dc-done"><span class="mark ok">이미 요청했어요</span><a class="link" href="#">내 요청</a></div></div></td><td>버튼 자리는 지금 그대로(같은 ISBN일 때). 수 줄만 더해져요. 지난 회차에도 샀으면 “내가 샀어요” 줄도 같이 떠요.</td></tr>
+              <tr><td>다른 판 (리커버·양장·개정판)</td><td><div class="demo"><p class="dc-w is-new"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 4명</span></p></div></td><td>ISBN이 달라도 <b>제목(괄호 속 부제 뺌) + 첫 작가</b>가 같으면 같은 책. 내가 다른 판을 샀어도 “내가 샀어요”가 떠요.</td></tr>
+              <tr class="same"><td>제목만 같은 다른 책</td><td><div class="demo"><span class="none">(줄 없음)</span></div></td><td>첫 작가가 다르면 다른 책으로 봐요 (예: 작가가 다른 ‘엄마’ 두 권). 시트에서 옮긴 기록처럼 작가가 비어 있으면 제목만으로 맞춰요.</td></tr>
+              <tr><td>보기 전용 멤버</td><td><div class="demo"><p class="dc-w is-new"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 3명</span></p></div></td><td>수 줄은 보여요. 요청 기록이 없어 “내가 샀어요”는 안 떠요.</td></tr>
+              <tr class="same"><td>동아리 기록을 못 읽었을 때</td><td><div class="demo"><span class="none">(줄 없음 · 지금 카드)</span></div></td><td>yes24 목록은 그대로 보여 주고 동아리 줄만 빼요 (우리 동아리 탭의 가격 못 받음과 같은 방식).</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="fw">
+        <p class="cap">맞추는 기준 · 구현 <span>· DB 변경 없음 · 새로 쓰는 건 순수 함수 둘과 카드 한 줄</span></p>
+        <div class="frame spec" data-doan-frame="rules" data-doan-title="맞추는 기준 · 구현" data-doan-implements="src/lib/club-best.ts">
+          <h3>yes24 책 → 동아리 기록</h3>
+          <p>우리 동아리 탭이 이미 읽는 기록을 그대로 써요. <b>새로 만드는 건 찾아보기 표 하나</b>(<code>clubIndex</code>)와 <b>카드 줄 하나</b>예요.</p>
+          <div class="pipe">
+            <div><b>① 기록 읽기</b><code>clubBestData()</code> — 요청·일지·멤버. yes24 목록·검색과 <code>Promise.all</code>로 나란히<span class="pipe-tag">이미 있음</span></div>
+            <div><b>② 책 묶기</b><code>groupBooks()</code> — ISBN·일지 ISBN·제목으로 같은 책끼리 (시트 기록 포함)<span class="pipe-tag">이미 있음</span></div>
+            <div><b>③ 찾아보기 표</b><code>clubIndex(groups, meId)</code> — ISBN → 책, 제목+첫 작가 → 책. 책마다 고른 사람 수·내 요청 회차<span class="pipe-tag new">새로 · 12/8</span></div>
+            <div><b>④ 카드</b>나 말고 고른 사람이 있으면(<code>othersOf</code>) “동아리 N명”, <code>boughtBefore()</code>가 있으면 버튼 위 “내가 샀어요”. 버튼 상태는 <code>cardState()</code> 그대로<span class="pipe-tag new">새로 · 12/8</span></div>
+          </div>
+          <pre class="code"><span class="c">// src/lib/club-best.ts — 순수 함수라 단위 테스트로 (tests/unit/club-best.test.ts)</span>
+export type ClubMark = { people: number; <span class="c">/** 내 요청 회차 (오래된 것부터) */</span> mine: { cycleId: string; month: string }[] };
+
+export function clubIndex(groups: BookGroup[], meId: string | null): (book: { isbn; title; author }) =&gt; ClubMark | null;
+export const othersOf = (mark) =&gt; …;            <span class="c">// 나 말고 고른 사람 수 (0이면 수 줄 없음)</span>
+export function boughtBefore(mark, cycleId) { … } <span class="c">// 지금 보는 요청 회차는 빼고 마지막으로 산 달</span>
+
+<span class="c">// src/lib/data.ts — 기록을 읽어 찾아보기 표로 (못 읽으면 null, 카드는 그대로)</span>
+export async function clubLookup(meId: string);</pre>
+          <table class="tbl">
+            <tbody>
+              <tr><td>세는 기준</td><td>고른 <b>사람 수</b> (Q2)</td><td>취소 안 된 요청 전부, 지금 요청 받는 회차 포함, 기간은 전체. 나간 멤버도 세요. 동아리 베스트와 같은 데이터라 수가 서로 어긋나지 않아요.</td></tr>
+              <tr><td>내 표시</td><td><code>boughtBefore(mark, cycleId)</code> = 지금 보는 요청 회차가 아닌 내 요청의 마지막 달</td><td>우리 동아리 탭 <code>loadClub()</code>도 같은 함수(<code>clubMarkOf</code>·<code>boughtBefore</code>)를 써요. 버튼은 막지 않아요 — <code>cardState()</code>의 <code>mine_before</code>를 뺐어요.</td></tr>
+              <tr><td>바꾼 파일</td><td><code>club-best.ts</code> · <code>data.ts</code> · <code>yes24-book.ts</code> · <code>discover/page.tsx</code> · <code>api/books/search</code> · <code>book-search-input.tsx</code> · <code>globals.css</code></td><td><code>BookCard</code>에 “동아리 N명” 줄, 버튼 위 <code>.dc-had</code>, 탭·검색 안내 끝 “이 중 동아리가 고른 책 N권”. <code>/api/books/search</code> 줄마다 <code>club</code>, 요청 폼 목록에 <code>.cb-club</code>. DB 변경 없음.</td></tr>
+              <tr><td>느려지지 않게</td><td>기록 읽기는 yes24와 나란히</td><td>지금 우리 동아리 탭이 열 때마다 읽는 양과 같아요. 실패해도 목록은 그대로(동아리 줄만 빠짐).</td></tr>
+              <tr><td>하지 않는 것</td><td>이름 · 일지 수 · 필터</td><td>카드에 고른 사람 이름·일지 수는 쓰지 않아요(동아리 베스트·우리 동아리 탭에서). “동아리가 고른 책만” 같은 필터는 yes24 목록이 20권씩이라 거의 비어 보여서 빼요.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+</div>
+</body>
+</html>
