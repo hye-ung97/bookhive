@@ -1,6 +1,6 @@
 import "server-only";
 import { STORE_NAME, type Store } from "./books/parse-store-url";
-import type { BestData } from "./club-best";
+import { clubIndex, groupBooks, type BestData, type ClubMark } from "./club-best";
 import { roundKey } from "./format";
 import type { PenaltyRow } from "./penalties";
 import { withThumbs, type ReceiptView } from "./receipts";
@@ -266,6 +266,20 @@ export async function clubBestData(): Promise<{ cycles: Cycle[]; data: BestData 
       }),
     },
   };
+}
+
+/**
+ * yes24 책 → 동아리 기록 찾기 (뭐 읽지? 추천 목록·검색 카드, 요청 폼 검색 목록의 "동아리 N명 · 내가 샀어요").
+ * 곁들이는 정보라 기록을 못 읽으면 null (카드는 지금처럼 그대로)
+ */
+export async function clubLookup(meId: string): Promise<((book: { isbn: string | null; title: string; author: string | null }) => ClubMark | null) | null> {
+  try {
+    const { data } = await clubBestData();
+    return clubIndex(groupBooks(data), meId);
+  } catch (e) {
+    console.warn("[club] lookup failed", e instanceof Error ? e.message : e);
+    return null;
+  }
 }
 
 /** 일지 본문 (동아리 베스트의 '일지에서 한 줄'). 곁들이는 정보라 실패하면 빈 값 */

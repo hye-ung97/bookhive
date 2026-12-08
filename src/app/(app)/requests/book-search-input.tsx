@@ -6,6 +6,7 @@ import { BookCover } from "@/components/book-cover";
 import { Icon } from "@/components/icon";
 import { looksLikeUrl, storeSearchUrl } from "@/lib/books/parse-store-url";
 import { cardState, normalizeSearchQuery, type BookSearchResponse, type CardState, type SearchBook } from "@/lib/books/yes24-book";
+import { boughtBefore, monthShort, othersOf } from "@/lib/club-best";
 import { won } from "@/lib/format";
 
 /** 링크가 아닌 글자를 치고 이만큼 멈추면 찾는다 (자동완성 API가 없어 한 글자마다 부르지 않는다) */
@@ -17,26 +18,31 @@ type Status = "idle" | "loading" | "done" | "error";
 /** 목록 줄에서 고를 수 없는 상태 (뭐 읽지? 카드에서 버튼이 잠기는 것과 같다) */
 const BLOCKED: ReadonlySet<CardState["kind"]> = new Set(["mine", "over", "over_limit", "off_category"]);
 
-function stateText(state: CardState, price: number, remaining: number | null): { text: string; red?: boolean } | null {
+/** 줄 오른쪽 아래 한 줄: 고를 수 없는 까닭 → 지난 회차에 내가 산 책(막지 않음) → 고르면 남는 금액 */
+function stateText(state: CardState, price: number, remaining: number | null, had: string | null): { text: string; red?: boolean } | null {
   switch (state.kind) {
     case "mine": return { text: "이미 요청했어요" };
     case "over": return { text: `${won(state.by)}원 비싸요`, red: true };
     case "over_limit": return { text: `한 권 한도 ${won(state.budget)}원 넘음`, red: true };
     case "off_category": return { text: `${state.category} 분야는 요청할 수 없어요`, red: true };
-    case "ok": return remaining === null ? null : { text: `남는 ${won(remaining - price)}원` };
-    default: return null;
+    default:
+      if (had) return { text: `내가 샀어요 · ${monthShort(had)}` };
+      return state.kind === "ok" && remaining !== null ? { text: `남는 ${won(remaining - price)}원` } : null;
   }
 }
 
 /**
  * 책 요청 폼의 링크 칸 (yes24 연결이 있을 때): 링크를 붙이면 지금처럼 링크 조회, 제목·작가·ISBN을 치면 0.4초 뒤
  * yes24에서 찾아 칸 아래에 5권. ↑↓·Enter로도 고른다. 고르면 onPick → 폼이 그 책의 yes24 링크를 붙인 것처럼 채운다.
- * 목록 줄의 상태(이미 요청·남은 금액 초과·한 권 한도·분야 밖)는 뭐 읽지? 카드와 같은 cardState
+ * 목록 줄의 상태(이미 요청·남은 금액 초과·한 권 한도·분야 밖)는 뭐 읽지? 카드와 같은 cardState.
+ * 동아리 기록도 뭐 읽지? 카드처럼: 나 말고 고른 사람이 있으면 "동아리 N명", 지난 회차에 내가 산 책이면 "내가 샀어요 · 25년 11월" (고를 수는 있다)
  */
-export function BookSearchInput({ value, invalid, describedBy, cycle, requestedIsbns, autoFocus, onValueChange, onPasteUrl, onPick }: {
+export function BookSearchInput({ value, invalid, describedBy, cycleId, cycle, requestedIsbns, autoFocus, onValueChange, onPasteUrl, onPick }: {
   value: string;
   invalid: boolean;
   describedBy: string;
+  /** 고른 회차 (그 회차 요청은 "내가 샀어요"에서 뺀다). 아직 안 골랐으면 빈 값 */
+  cycleId: string;
   /** 고른 회차의 한도·남은 금액. 회차를 아직 안 골랐거나 참가자가 아니면 null */
   cycle: { budget: number; remaining: number } | null;
   /** 고른 회차에 이미 요청한 책 ISBN */
@@ -62,7 +68,7 @@ export function BookSearchInput({ value, invalid, describedBy, cycle, requestedI
   const allowed = result?.allowed ? new Set(result.allowed) : null;
   const rows = (result?.items ?? []).map((book) => {
     const state = cardState(book, { cycle, canRequest: true, requestedIsbns, allowedCategories: allowed });
-    return { book, state, blocked: BLOCKED.has(state.kind) };
+    return { book, state, blocked: BLOCKED.has(state.kind), had: boughtBefore(book.club, cycleId || null) };
   });
 
   function search(next: string, delay: number) {
@@ -200,8 +206,8 @@ export function BookSearchInput({ value, invalid, describedBy, cycle, requestedI
                 yes24에서 찾은 책 · 정확도순{status === "loading" ? " · 찾는 중…" : ""}
               </p>
               <ul className="cb-list" id="f-url-list" role="listbox" aria-label="yes24에서 찾은 책">
-                {rows.map(({ book, state, blocked }, i) => {
-                  const note = stateText(state, book.price, cycle?.remaining ?? null);
+                {rows.map(({ book, state, blocked, had }, i) => {
+                  const note = stateText(state, book.price, cycle?.remaining ?? null, had);
                   return (
                     <li
                       key={book.itemId}
@@ -215,7 +221,10 @@ export function BookSearchInput({ value, invalid, describedBy, cycle, requestedI
                     >
                       <BookCover src={book.cover} size="M" />
                       <span className="cb-t">{book.title}</span>
-                      <span className="cb-m">{[book.byline, book.year].filter(Boolean).join(" · ")}</span>
+                      <span className="cb-m">
+                        {[book.byline, book.year].filter(Boolean).join(" · ")}
+                        {book.club && othersOf(book.club) > 0 && <span className="cb-club"> · <Icon name="users" />동아리 {won(book.club.people)}명</span>}
+                      </span>
                       <span className="cb-p">{won(book.price)}원</span>
                       {note && <span className={`cb-s${note.red ? " red" : ""}`}>{note.text}</span>}
                     </li>

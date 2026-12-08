@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  boughtBefore,
   buyerNames,
   buyersByMonth,
+  clubIndex,
   firstAuthor,
   groupBooks,
   inPeriod,
@@ -9,6 +11,7 @@ import {
   memberMap,
   myYear,
   normalizeTitle,
+  othersOf,
   periods,
   periodStats,
   pickPeriod,
@@ -117,6 +120,75 @@ describe("groupBooks", () => {
     });
     expect(groups.find((g) => g.title === "모순")!.journals).toHaveLength(1);
     expect(groups.find((g) => g.title === "흰")!.journals).toHaveLength(1);
+  });
+});
+
+describe("clubIndex · boughtBefore · othersOf (yes24 책 → 동아리 N명 · 내가 샀어요)", () => {
+  const SONYEON = "9788936434120";
+  const lookupFor = (meId: string | null) => {
+    const old = req("b", "2025-03", "데미안 (민음사)");
+    return clubIndex(
+      groupBooks({
+        requests: [
+          req("a", "2025-11", "소년이 온다", { isbn: SONYEON, author: "한강 저" }),
+          req("b", "2026-01", "소년이 온다", { isbn: SONYEON, author: "한강" }),
+          req("a", "2026-03", "소년이 온다", { isbn: SONYEON, author: "한강 저" }),
+          req("x", "2026-02", "소년이 온다 (리커버)", { author: "한강 (지은이)" }),
+          req("a", "2027-01", "작별하지 않는다", { isbn: "9788954682152", author: "한강 저" }),
+          req("c", "2026-05", "엄마", { author: "김엄마 저" }),
+          old,
+        ],
+        journals: [jn("b", "2025-03", { requestId: old.id, legacyIsbn: "9788937460449" })],
+      }),
+      meId,
+    );
+  };
+
+  it("ISBN이 같으면 그 책: 고른 사람 수(나간 멤버·나 포함, 두 번 골라도 한 명)와 내 요청 회차", () => {
+    const mark = lookupFor("a")({ isbn: SONYEON, title: "아무 제목", author: "누구" });
+    expect(mark).toEqual({
+      people: 3,
+      mine: [{ cycleId: "c-2025-11", month: "2025-11-01" }, { cycleId: "c-2026-03", month: "2026-03-01" }],
+    });
+  });
+
+  it("ISBN이 달라도 제목(괄호 뺌)·첫 작가가 같으면 같은 책 (리커버·양장)", () => {
+    const lookup = lookupFor("a");
+    expect(lookup({ isbn: "9791100000001", title: "소년이 온다 (리커버 특별판)", author: "한강 저" })?.people).toBe(3);
+    expect(lookup({ isbn: null, title: "[양장] 소년이 온다", author: "한강" })?.people).toBe(3);
+  });
+
+  it("제목만 같고 첫 작가가 다르면 다른 책. 작가가 비어 있으면 제목만으로", () => {
+    const lookup = lookupFor("a");
+    expect(lookup({ isbn: null, title: "엄마", author: "박다른 저" })).toBeNull();
+    expect(lookup({ isbn: null, title: "엄마", author: "김엄마 저/옮긴이 역" })?.people).toBe(1);
+    expect(lookup({ isbn: null, title: "엄마", author: "" })?.people).toBe(1);
+    // 시트에서 옮긴 요청은 작가가 없어 제목만으로, 이어진 일지의 legacy_isbn으로도
+    expect(lookup({ isbn: null, title: "데미안", author: "헤르만 헤세 저/전영애 역" })?.people).toBe(1);
+    expect(lookup({ isbn: "9788937460449", title: "Demian", author: "Hermann Hesse" })?.people).toBe(1);
+  });
+
+  it("동아리가 안 고른 책은 null", () => {
+    expect(lookupFor("a")({ isbn: "9788954651134", title: "흰", author: "한강 저" })).toBeNull();
+  });
+
+  it("boughtBefore: 지금 보는 요청 회차는 빼고 마지막으로 산 달", () => {
+    const lookup = lookupFor("a");
+    const sonyeon = lookup({ isbn: SONYEON, title: "", author: null });
+    const farewell = lookup({ isbn: "9788954682152", title: "", author: null });
+    expect(boughtBefore(sonyeon, "c-2027-01")).toBe("2026-03-01");
+    expect(boughtBefore(sonyeon, "c-2026-03")).toBe("2025-11-01");
+    expect(boughtBefore(farewell, "c-2027-01")).toBeNull();
+    expect(boughtBefore(farewell, null)).toBe("2027-01-01");
+    expect(boughtBefore(null, "c-2027-01")).toBeNull();
+  });
+
+  it("othersOf: 나 말고 고른 사람 수 (나만 산 책은 0이라 수 줄을 그리지 않는다)", () => {
+    const lookup = lookupFor("a");
+    expect(othersOf(lookup({ isbn: SONYEON, title: "", author: null }))).toBe(2);
+    expect(othersOf(lookup({ isbn: "9788954682152", title: "", author: null }))).toBe(0);
+    expect(othersOf(lookupFor(null)({ isbn: SONYEON, title: "", author: null }))).toBe(3);
+    expect(othersOf(null)).toBe(0);
   });
 });
 

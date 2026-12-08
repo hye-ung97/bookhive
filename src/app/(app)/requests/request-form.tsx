@@ -201,6 +201,7 @@ export function RequestForm({ cycles, initialCycleKey, editing, discover = false
                 value={url}
                 invalid={urlBad}
                 describedBy="url-msg"
+                cycleId={cycleId}
                 cycle={cycle && cycle.participant ? { budget: cycle.budget, remaining } : null}
                 requestedIsbns={requestedIsbns}
                 autoFocus={refocus}

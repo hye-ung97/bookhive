@@ -1,5 +1,6 @@
 // 동아리 베스트 (Doan 캔버스 club-best-drafts): 구매 요청을 책별로 모아 많이 고른 순서로 보여 준다.
 // DB·네트워크를 모르는 순수 함수라 동아리 베스트(/best), 연말 결산(/best/[year]), 뭐 읽지? 우리 동아리 탭이 같은 계산을 쓴다.
+// 뭐 읽지? 추천 목록·검색 카드와 요청 폼 검색 목록의 "동아리 N명 · 내가 샀어요"(clubIndex)도 여기서 센다.
 // - 세는 것: 취소 안 된 요청 전부. 지금 요청 받는 회차도 넣는다 (요청 수정이 잦지 않아 순위가 크게 흔들리지 않는다)
 // - 점수: 권수. 같은 사람이 다른 회차에 같은 책을 또 골라도 2권
 // - 같은 책: ISBN(요청 ISBN, 없으면 그 요청에 이어진 일지의 legacy_isbn)이나 제목(괄호 부제·띄어쓰기·기호를 뺀 것)이 같으면 한 책.
@@ -144,6 +145,74 @@ export function groupBooks(data: Pick<BestData, "requests" | "journals">): BookG
     g?.journals.push(j);
   }
   return [...groups.values()];
+}
+
+// ───────── yes24 책 → 동아리 기록 (Doan 캔버스 club-marks-drafts) ─────────
+// 뭐 읽지? 추천 목록·검색 카드와 요청 폼 검색 목록에 "동아리 N명"과 "내가 샀어요 · 25년 11월"을 붙인다.
+// 수는 동아리 베스트와 같은 데이터(취소 안 된 요청 전부, 지금 요청 받는 회차·나간 멤버 포함, 기간은 전체). 이름·일지 수는 쓰지 않는다
+
+/** 한 책의 동아리 기록 */
+export type ClubMark = {
+  /** 이 책을 고른 사람 수 (나도 넣는다) */
+  people: number;
+  /** 내가 이 책을 요청한 회차 (오래된 것부터) */
+  mine: { cycleId: string; month: string }[];
+};
+
+export function clubMarkOf(g: Pick<BookGroup, "requests">, meId: string | null): ClubMark {
+  return {
+    people: new Set(g.requests.map((r) => r.memberId)).size,
+    mine: g.requests.filter((r) => r.memberId === meId).map((r) => ({ cycleId: r.cycleId, month: r.month })),
+  };
+}
+
+/** 나 말고 고른 사람 수. 0이면 카드에 수 줄을 그리지 않는다 ("동아리 1명"은 나라서) */
+export const othersOf = (mark: ClubMark | null | undefined) => (mark ? mark.people - (mark.mine.length ? 1 : 0) : 0);
+
+/** 지난 회차에 내가 마지막으로 산 달. 지금 보고 있는 요청 회차(cycleId)의 요청은 "이미 요청했어요"라 뺀다 */
+export function boughtBefore(mark: ClubMark | null | undefined, cycleId: string | null | undefined): string | null {
+  const past = (mark?.mine ?? []).filter((m) => m.cycleId !== cycleId);
+  return past.length ? past[past.length - 1].month : null;
+}
+
+const authorKey = (author: string | null | undefined) => normalizeTitle(firstAuthor(author));
+
+/**
+ * yes24 책 → 동아리 기록 찾기. ISBN(요청 ISBN · 일지의 legacy_isbn)이 같거나, 제목(괄호 부제 뺌)과 첫 작가가 같으면 같은 책.
+ * 리커버·양장처럼 ISBN이 다른 판도 붙고, 제목만 같고 작가가 다른 책은 붙지 않는다.
+ * 작가가 비어 있는 기록(시트에서 옮긴 요청)이 있거나 yes24 책에 작가가 없으면 제목만으로 맞춘다
+ */
+export function clubIndex(groups: BookGroup[], meId: string | null): (book: { isbn: string | null; title: string; author: string | null }) => ClubMark | null {
+  const byIsbn = new Map<string, BookGroup>();
+  // groupBooks가 같은 제목을 한 책으로 묶어서 제목 하나에 책 하나
+  const byTitle = new Map<string, { group: BookGroup; authors: Set<string>; anyless: boolean }>();
+  for (const g of groups) {
+    for (const r of g.requests) {
+      if (r.isbn && !byIsbn.has(r.isbn)) byIsbn.set(r.isbn, g);
+      const t = normalizeTitle(r.title);
+      if (!t) continue;
+      const e = byTitle.get(t) ?? { group: g, authors: new Set<string>(), anyless: false };
+      const a = authorKey(r.author);
+      if (a) e.authors.add(a);
+      else e.anyless = true;
+      byTitle.set(t, e);
+    }
+  }
+  for (const g of groups) for (const j of g.journals) if (j.legacyIsbn && !byIsbn.has(j.legacyIsbn)) byIsbn.set(j.legacyIsbn, g);
+
+  const marks = new Map<BookGroup, ClubMark>();
+  return (book) => {
+    let g = book.isbn ? byIsbn.get(book.isbn) : undefined;
+    if (!g) {
+      const e = byTitle.get(normalizeTitle(book.title));
+      const a = authorKey(book.author);
+      if (e && (!a || e.anyless || e.authors.has(a))) g = e.group;
+    }
+    if (!g) return null;
+    let mark = marks.get(g);
+    if (!mark) marks.set(g, (mark = clubMarkOf(g, meId)));
+    return mark;
+  };
 }
 
 // ───────── 기간 ─────────

@@ -92,12 +92,6 @@ describe("cardState (뭐 읽지? 카드)", () => {
     expect(cardState({ isbn: null, price: 1000, category: "IT 모바일" }, base)).toEqual({ kind: "ok" });
     expect(cardState({ isbn: "9788936434120", price: 1000, category: "IT 모바일" }, allowed)).toEqual({ kind: "mine" });
   });
-  it("지난 회차에 내가 산 책은 요청 버튼 대신 표시 (이번 회차 요청이 먼저, 회차가 없거나 잠겨도)", () => {
-    expect(cardState({ isbn: null, price: 1000, boughtOn: "2025-11-01" }, base)).toEqual({ kind: "mine_before", month: "2025-11-01" });
-    expect(cardState({ isbn: null, price: 99000, boughtOn: "2025-11-01" }, { ...base, cycle: null })).toEqual({ kind: "mine_before", month: "2025-11-01" });
-    expect(cardState({ isbn: "9788936434120", price: 1000, boughtOn: "2025-11-01" }, base)).toEqual({ kind: "mine" });
-    expect(cardState({ isbn: null, price: 1000, boughtOn: null }, base)).toEqual({ kind: "ok" });
-  });
   it("요청 받는 회차가 없거나, 참가자가 아니거나 보기 전용이면 잠근다", () => {
     expect(cardState({ isbn: null, price: 1000 }, { ...base, cycle: null })).toEqual({ kind: "no_cycle" });
     expect(cardState({ isbn: null, price: 1000 }, { ...base, canRequest: false })).toEqual({ kind: "locked" });
