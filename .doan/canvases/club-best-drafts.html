@@ -1,0 +1,1327 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="doan:canvas" content="club-best-drafts">
+<meta name="doan:width" content="1960">
+<title>동아리 베스트 시안</title>
+<link rel="stylesheet" href="../../src/app/globals.css">
+<style>
+/* 앱 글꼴: layout.tsx의 next/font(Pretendard) 대신 같은 파일을 직접 */
+@font-face { font-family: "Pretendard Variable"; src: url("../../src/app/fonts/PretendardVariable.woff2") format("woff2-variations"); font-weight: 45 920; font-display: swap; }
+:root { --font-pretendard: "Pretendard Variable"; }
+
+/* Tailwind preflight 중 화면에 보이는 것만 (globals.css 첫 줄 @import "tailwindcss"는 캔버스에서 풀리지 않는다) */
+*, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
+button, input, select { font: inherit; color: inherit; background: transparent; }
+ol, ul { list-style: none; }
+h1, h2, h3, h4 { font-size: inherit; font-weight: inherit; }
+a { color: inherit; text-decoration: inherit; }
+table { border-collapse: collapse; }
+svg { display: block; vertical-align: middle; }
+
+/* globals.css의 화면 높이 단위(vh)는 보드 전체 높이로 풀리므로 픽셀로 덮는다 */
+.shell { min-height: 0; }
+.side-inner { position: static; height: auto; min-height: 100%; }
+
+/* ───────── 보드 ───────── */
+body { background: var(--fill2); }
+.board { width: 1960px; padding: 96px 80px; display: flex; flex-direction: column; gap: 112px; }
+/* 프레임 위쪽은 Doan이 프레임 제목을 그리는 자리라 비워 둔다. 설명 캡션은 프레임 아래에 둔다 */
+.frames { display: flex; flex-wrap: wrap; gap: 120px 64px; align-items: flex-start; }
+.fw { display: flex; flex-direction: column; gap: 16px; }
+.fw > .cap { order: 2; }
+.cap { max-width: 1280px; font: 700 14px/20px var(--font-sans); color: var(--ink); }
+.cap span { font-weight: 400; color: var(--ink2); }
+.nc { display: inline-flex; align-items: center; height: 20px; margin-left: 6px; padding: 0 6px; border: 1px dashed var(--red); color: var(--red); font: 700 11px/1 var(--font-sans); vertical-align: 1px; white-space: nowrap; }
+.frame { position: relative; overflow: hidden; background: var(--bg); box-shadow: var(--shadow); }
+.desk { width: 1280px; }
+.desk .shell { min-height: 820px; }
+.mob { width: 390px; }
+.mob .shell { min-height: 844px; }
+.crop { padding: 32px 28px 36px; }
+.fold-ph { padding: 14px 16px; border: 1px dashed var(--rule); font: 500 13px/20px var(--font-sans); color: var(--ink2); }
+/* 지금 화면에 새로 생기는 것 (코드에 없음): 분홍 형광펜 */
+.is-new { background-color: var(--red-soft); box-shadow: 0 0 0 2px var(--red-soft); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.nw { background: var(--red-soft); box-shadow: 0 0 0 8px var(--red-soft); }
+
+/* 개요 */
+.brief { width: 1800px; padding: 56px 64px 60px; background: var(--bg); border: 2px solid var(--ink); }
+.brief h1 { font: 800 44px/52px var(--font-sans); letter-spacing: -0.03em; }
+.lead { margin-top: 14px; max-width: 104ch; font: 500 17px/28px var(--font-sans); color: var(--ink2); }
+.lead b { color: var(--ink); }
+.flow { margin-top: 32px; }
+.flow > li .st { display: inline-flex; margin-left: 8px; padding: 2px 6px; border: 1px solid currentColor; font: 700 11px/1 var(--font-sans); vertical-align: 2px; }
+.cmp { width: 100%; margin-top: 36px; }
+.cmp th, .cmp td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.cmp thead th { padding-top: 0; border-bottom: 2px solid var(--ink); font: 800 15px/22px var(--font-sans); color: var(--ink); }
+.cmp tbody th { width: 140px; font: 700 13px/22px var(--font-sans); color: var(--ink); }
+.cmp td b { color: var(--ink); }
+.cmp .rec { background: var(--fill); padding-left: 16px; }
+.cmp thead .rec { background: var(--ink); color: var(--on); }
+.brief-cols { margin-top: 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
+.brief-cols h3 { padding-bottom: 8px; border-bottom: 2px solid var(--ink); font: 800 15px/22px var(--font-sans); }
+.brief-cols li { padding: 10px 0; border-bottom: 1px solid var(--rule); font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.brief-cols li b { color: var(--ink); }
+.brief-cols .ask li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 6px; }
+.brief-cols .ask li > i { font: 800 13px/22px var(--font-sans); font-style: normal; color: var(--red); }
+.brief-cols .ask li.pick { padding: 14px 16px; background: var(--ink); color: var(--on); border: 0; display: block; font-size: 15px; line-height: 24px; }
+.brief-cols .ask li.pick b { color: var(--on); }
+.brief code, .spec code, .grp-top code { padding: 1px 4px; background: var(--fill); font: 500 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+.legend-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 28px; font: 500 13px/20px var(--font-sans); color: var(--ink2); }
+.legend-new > span { display: inline-flex; align-items: center; gap: 8px; }
+.legend-new i { display: inline-block; width: 28px; height: 16px; background: var(--red-soft); }
+
+/* 묶음 머리 */
+.grp { display: flex; flex-direction: column; gap: 88px; }
+.grp-top { display: grid; grid-template-columns: 88px 560px 1fr; gap: 32px; align-items: end; padding-bottom: 18px; border-bottom: 2px solid var(--ink); }
+.grp-top .no { font: 800 56px/56px var(--font-sans); letter-spacing: -0.04em; color: var(--past); }
+.grp-top h2 { font: 800 32px/40px var(--font-sans); letter-spacing: -0.02em; }
+.grp-top h2 em { font-style: normal; display: inline-flex; margin-left: 10px; padding: 3px 8px; background: var(--ink); color: var(--on); font: 800 13px/1 var(--font-sans); vertical-align: 8px; }
+.grp-top .route { margin-top: 6px; font: 500 14px/20px var(--font-sans); color: var(--ink2); }
+.grp-top .notes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.grp-top .notes b { color: var(--ink); }
+.grp-top .notes div > b:first-child { display: block; margin-bottom: 4px; }
+
+/* 기준·구현 표 */
+.spec { width: 1280px; padding: 36px 40px 40px; }
+.spec h3 { padding-bottom: 10px; border-bottom: 2px solid var(--ink); font: 800 20px/28px var(--font-sans); }
+.spec h3 + p { margin-top: 10px; font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.spec h3 + p b { color: var(--ink); }
+.spec .tbl { width: 100%; margin-top: 8px; }
+.spec .tbl td { vertical-align: top; padding-top: 14px; padding-bottom: 14px; font-size: 13px; line-height: 20px; }
+.spec .tbl td:first-child { width: 150px; font-weight: 800; }
+.spec .tbl td:nth-child(2) { width: 300px; color: var(--ink2); }
+.spec .tbl td b { font-weight: 800; }
+.spec .demo { display: grid; gap: 8px; justify-items: start; margin-top: 10px; }
+.spec .demo.wide { justify-items: stretch; max-width: 640px; }
+.spec .sub { margin-top: 36px; }
+pre.code { margin-top: 12px; padding: 16px 18px; background: var(--fill); border-left: 4px solid var(--ink); overflow: hidden; font: 500 12px/19px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); white-space: pre; }
+pre.code .c { color: var(--ink2); }
+.pipe { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-top: 18px; }
+.pipe > div { position: relative; padding: 14px 16px 16px; border: 2px solid var(--ink); font: 400 13px/20px var(--font-sans); color: var(--ink2); }
+.pipe > div + div { border-left: 0; }
+.pipe > div + div::before { content: "→"; position: absolute; left: -11px; top: 12px; width: 20px; height: 20px; display: grid; place-items: center; background: var(--bg); font: 800 14px/1 var(--font-sans); color: var(--ink); }
+.pipe b { display: block; margin-bottom: 4px; font: 800 14px/20px var(--font-sans); color: var(--ink); }
+.pipe code { font-size: 11px; }
+.pipe .pipe-tag { display: inline-flex; margin-top: 8px; padding: 2px 6px; border: 1px solid var(--ink2); font: 700 11px/14px var(--font-sans); color: var(--ink2); }
+.pipe .pipe-tag.new { border: 1px dashed var(--red); color: var(--red); }
+
+/* 표지 자리: 실제로는 yes24 표지 이미지(cover). 시안에서는 무채색 판형 몇 가지로 대신한다 */
+.cv { position: relative; display: flex; flex-direction: column; justify-content: space-between; aspect-ratio: 2 / 3; padding: 12px 11px; overflow: hidden; border: 1px solid var(--rule); background: var(--fill); color: var(--ink); }
+.cv b { font: 800 15px/19px var(--font-sans); letter-spacing: -0.02em; word-break: keep-all; }
+.cv small { font: 600 10px/12px var(--font-sans); }
+.cv.v1 { background: var(--ink); border-color: var(--ink); color: var(--on); }
+.cv.v2 { background: var(--fill2); border-color: var(--fill2); }
+.cv.v3 { background: repeating-linear-gradient(135deg, var(--fill2) 0 6px, var(--bg) 6px 12px); }
+.cv.v4 { background: var(--bg); border: 2px solid var(--ink); }
+.cv.v5 { background: var(--past); border-color: var(--past); }
+.cv.v6 { background: linear-gradient(var(--bg) 0 58%, var(--ink) 58%); border-color: var(--ink); }
+.cv.v6 small { color: var(--on); }
+/* 표지 없음: 앱 BookCover의 cv-none (점선 칸 + 책 아이콘) */
+.cv.cv-none { display: grid; place-items: center; place-content: center; padding: 0; border-style: dashed; border-color: var(--past); background: var(--bg); color: var(--past); }
+.cv.cv-none .ic { width: 20px; height: 20px; }
+/* 작은 표지(목록 줄): 글자 없이 판형만 */
+.cv.sm { padding: 0; }
+.dc.is-dim .cv { opacity: 0.45; }
+/* 순위 배지가 판형 글자를 가리지 않게 (실제 표지 이미지에는 필요 없음) */
+.dc-cv .cv:not(.cv-none) { padding-top: 36px; }
+
+/* ───────── 새로 그린 것 (코드에 없음) ───────── */
+
+/* 공통 · 몇 명이 골랐나 */
+.bt-who { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font: 800 13px/18px var(--font-sans); color: var(--ink); }
+.bt-who .ic { width: 14px; height: 14px; }
+.bt-who span { font-weight: 500; color: var(--ink2); }
+.bt-names { font: 400 12px/18px var(--font-sans); color: var(--ink2); word-break: keep-all; }
+.bt-names b { font-weight: 700; color: var(--ink); }
+
+/* A · 기간 칩 (분야 칩 dc-cats 그대로) + 카드 상태 하나 더 */
+.dc-mine { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-height: 32px; }
+
+/* B · 동아리 베스트 */
+.bt-ctrl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.bt-ctrl .seg a { height: 36px; padding: 0 16px; font-size: 14px; }
+.bt-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule); }
+.bt-stat { padding: 14px 20px 16px 0; }
+.bt-stat + .bt-stat { padding-left: 20px; border-left: 1px solid var(--rule); }
+.bt-stat span { display: block; font: 600 12px/16px var(--font-sans); color: var(--ink2); }
+.bt-stat b { display: block; margin-top: 4px; font: 800 30px/36px var(--font-sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.bt-stat b small { margin-left: 2px; font-size: 14px; font-weight: 700; letter-spacing: 0; }
+.bt-stat em { display: block; font: 500 12px/18px var(--font-sans); font-style: normal; color: var(--ink2); }
+
+.bt-pod { display: grid; grid-template-columns: 1.2fr 1fr 1fr; border-top: 2px solid var(--ink); }
+.bt-p { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 0 16px; align-content: start; padding: 22px 22px 24px 0; }
+.bt-p + .bt-p { padding-left: 22px; border-left: 1px solid var(--rule); }
+.bt-p.first { grid-template-columns: 156px minmax(0, 1fr); }
+.bt-p > .cv { grid-row: 1 / span 6; }
+.bt-p .no { display: flex; align-items: baseline; gap: 6px; font: 800 44px/44px var(--font-sans); letter-spacing: -0.04em; }
+.bt-p .no small { font: 700 13px/18px var(--font-sans); letter-spacing: 0; color: var(--ink2); }
+.bt-p.first .no { font-size: 64px; line-height: 60px; }
+.bt-p h3 { margin-top: 10px; font: 800 18px/24px var(--font-sans); letter-spacing: -0.01em; word-break: keep-all; }
+.bt-p.first h3 { font-size: 22px; line-height: 28px; }
+.bt-p .dc-a { margin-top: 2px; }
+.bt-p .bt-who { margin-top: 12px; }
+.bt-p .bt-names { margin-top: 2px; }
+.bt-p .link { justify-self: start; margin-top: 10px; display: inline-flex; align-items: center; gap: 2px; }
+.bt-p .link .ic { width: 14px; height: 14px; }
+
+.bt-list { border-top: 2px solid var(--ink); }
+.bt-lh, .bt-row { display: grid; grid-template-columns: 36px 44px 40px minmax(0, 1fr) 260px 52px 96px 32px; gap: 0 14px; align-items: center; }
+.bt-lh { padding: 8px 0 8px 12px; border-bottom: 1px solid var(--ink); font: 600 12px/16px var(--font-sans); color: var(--ink2); }
+.bt-lh span:nth-child(6), .bt-row .bt-jn { text-align: right; }
+.bt-row { padding: 10px 0 10px 12px; border-bottom: 1px solid var(--rule); }
+.bt-rk { font: 800 18px/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.bt-chg { font: 700 12px/1 var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bt-chg.dn, .bt-chg.eq { color: var(--ink2); }
+.bt-chg .new-tag { margin: 0; }
+.bt-row .cv { width: 40px; }
+.bt-t { font: 700 15px/21px var(--font-sans); overflow-wrap: anywhere; }
+.bt-t + .dc-a { margin-top: 1px; }
+.bt-row .bt-who { font-size: 13px; }
+.bt-jn { font: 700 13px/18px var(--font-sans); font-variant-numeric: tabular-nums; }
+.bt-last { font: 500 12px/18px var(--font-sans); color: var(--ink2); white-space: nowrap; }
+.bt-row .icon-btn .ic { width: 16px; height: 16px; }
+.bt-row.is-open { background: var(--fill); border-bottom-color: var(--fill); box-shadow: inset 4px 0 0 var(--ink); }
+.bt-row.is-open .icon-btn .ic { transform: rotate(180deg); }
+.bt-detail { display: grid; grid-template-columns: 300px minmax(0, 1fr) 200px; gap: 28px; padding: 14px 18px 20px 66px; background: var(--fill); border-bottom: 1px solid var(--rule); box-shadow: inset 4px 0 0 var(--ink); }
+.bt-detail h4 { padding-bottom: 6px; border-bottom: 1px solid var(--ink); font: 800 12px/16px var(--font-sans); }
+.bt-cyc li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--rule); font: 400 13px/19px var(--font-sans); color: var(--ink2); }
+.bt-cyc li b { font-weight: 700; color: var(--ink); }
+.bt-quote { margin-top: 10px; padding-left: 14px; border-left: 3px solid var(--ink); font: 400 14px/22px var(--font-sans); color: var(--ink); }
+.bt-quote + .bt-quote { margin-top: 12px; }
+.bt-quote cite { display: block; margin-top: 4px; font: 600 12px/16px var(--font-sans); font-style: normal; color: var(--ink2); }
+.bt-detail .link { display: inline-flex; margin-top: 12px; }
+.bt-detail .acts { display: grid; gap: 8px; align-content: start; }
+.bt-detail .acts .btn { width: 100%; }
+.bt-detail .acts .hint { text-align: center; }
+.bt-more { display: flex; justify-content: center; margin-top: 20px; }
+
+/* C · 들어가는 길 그림 (3칸) · B 머리의 지난 결산 링크 */
+.pipe.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bt-arch { display: flex; align-items: center; gap: 8px; font: 600 13px/18px var(--font-sans); color: var(--ink2); }
+.bt-arch .link { font-weight: 700; }
+/* 분홍 표시(.nw)가 검은 버튼 바탕을 덮지 않게: 바깥 테두리로만 */
+.btn-primary.nw { background: var(--ink); }
+.spec .way + .way-pick, .spec .pipe + .tbl { margin-top: 20px; }
+.block-head .link { display: inline-flex; align-items: center; gap: 2px; }
+.block-head .link .ic { width: 14px; height: 14px; }
+
+/* C · 연말 결산 */
+.yr-hero { padding: 36px 40px 40px; background: var(--ink); color: var(--on); }
+.yr-kick { font: 700 13px/18px var(--font-sans); letter-spacing: 0.04em; opacity: 0.7; }
+.yr-hero h1 { margin-top: 10px; font: 800 52px/60px var(--font-sans); letter-spacing: -0.035em; word-break: keep-all; }
+.yr-hero p { margin-top: 12px; font: 500 16px/24px var(--font-sans); opacity: 0.8; }
+.yr-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 28px; border-top: 1px solid color-mix(in srgb, var(--on) 35%, transparent); }
+.yr-num { padding: 16px 20px 0 0; }
+.yr-num + .yr-num { padding-left: 20px; border-left: 1px solid color-mix(in srgb, var(--on) 35%, transparent); }
+.yr-num b { display: block; font: 800 40px/44px var(--font-sans); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.yr-num b small { margin-left: 2px; font-size: 18px; letter-spacing: 0; }
+.yr-num span { display: block; margin-top: 2px; font: 600 13px/18px var(--font-sans); opacity: 0.7; }
+.yr-sec-h { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px 16px; padding-bottom: 10px; border-bottom: 2px solid var(--ink); }
+.yr-sec-h p { font: 500 13px/18px var(--font-sans); color: var(--ink2); }
+.yr-book { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 0 36px; padding-top: 20px; }
+.yr-book .cv { grid-row: 1 / span 6; }
+.yr-label { display: inline-flex; justify-self: start; padding: 4px 8px; background: var(--ink); color: var(--on); font: 800 12px/1 var(--font-sans); }
+.yr-book h3 { margin-top: 12px; font: 800 34px/42px var(--font-sans); letter-spacing: -0.03em; word-break: keep-all; }
+.yr-book .dc-a { margin-top: 4px; font-size: 14px; line-height: 20px; }
+.yr-book .bt-who { margin-top: 14px; font-size: 15px; line-height: 22px; }
+.yr-book .bt-quote { max-width: 620px; margin-top: 16px; font-size: 15px; line-height: 24px; }
+.yr-book .row-gap { margin-top: 18px; }
+.yr-months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px 18px; padding-top: 18px; }
+.yr-m { display: grid; gap: 6px; align-content: start; }
+.yr-m .mo { padding-bottom: 6px; border-bottom: 2px solid var(--ink); font: 800 14px/18px var(--font-sans); }
+.yr-m .cv { width: 84px; margin-top: 4px; }
+.yr-m .cv b { font-size: 11px; line-height: 14px; }
+.yr-m .cv { padding: 7px 6px; }
+.yr-m .cv small { display: none; }
+.yr-m .dc-t { font-size: 13px; line-height: 18px; }
+.yr-m .bt-who { font-size: 12px; }
+.yr-m.is-tie .bt-who span { display: block; }
+.yr-m.is-wait .mo { border-bottom-style: dashed; border-color: var(--past); color: var(--ink2); }
+.yr-m.is-wait .yr-ph { display: grid; place-items: center; width: 84px; aspect-ratio: 2 / 3; margin-top: 4px; border: 1px dashed var(--past); font: 600 11px/15px var(--font-sans); color: var(--ink2); text-align: center; padding: 6px; }
+.yr-cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 40px; }
+.yr-au li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.yr-au .r { font: 800 18px/22px var(--font-sans); }
+.yr-au b { font: 700 16px/22px var(--font-sans); }
+.yr-au .bt-names { display: block; }
+.yr-au .n { font: 700 13px/18px var(--font-sans); white-space: nowrap; }
+.yr-me { align-self: start; padding: 20px 22px 22px; background: var(--fill); border-top: 4px solid var(--ink); }
+.yr-me h3 { font: 800 16px/22px var(--font-sans); }
+.yr-me h3 small { margin-left: 6px; font: 600 12px/16px var(--font-sans); color: var(--ink2); }
+.yr-me p { margin-top: 10px; font: 500 15px/24px var(--font-sans); color: var(--ink2); }
+.yr-me p b { color: var(--ink); font-weight: 800; }
+.yr-me .row-gap { margin-top: 14px; }
+.yr-foot { font: 400 12px/18px var(--font-sans); color: var(--ink2); }
+
+/* C · 들어가는 길 */
+/* 새 기능 안내 창을 프레임 안에 그대로 (whats-new 캔버스와 같은 방법) */
+.scrim { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: var(--overlay); }
+.dlg.static { position: relative; inset: auto; display: block; margin: 0; max-height: none; }
+.mob .dlg.static { width: 100%; padding: 20px; }
+.short .shell { min-height: 0; }
+.short main { padding-bottom: 36px; }
+/* 내 기록 맨 위 결산 줄: 벌점 줄(pen-strip)과 같은 틀, 연말에만이라 검게 뒤집음 */
+.yr-strip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 14px 16px; background: var(--ink); color: var(--on); text-decoration: none; }
+.yr-strip .lbl { font: 800 15px/20px var(--font-sans); white-space: nowrap; }
+.yr-strip .msg { font: 500 13px/18px var(--font-sans); opacity: 0.8; }
+.yr-strip .go { display: inline-flex; align-items: center; gap: 2px; font: 700 13px/18px var(--font-sans); white-space: nowrap; }
+.yr-strip .go .ic { width: 14px; height: 14px; }
+.page-head .btn .ic { width: 14px; height: 14px; }
+.way th.rec, .way td.rec { background: var(--fill); }
+.way thead th { padding-top: 0; border-bottom: 2px solid var(--ink); font: 800 14px/20px var(--font-sans); color: var(--ink); white-space: normal; }
+.spec .way td:first-child { width: 120px; }
+.spec .way td:nth-child(2) { width: auto; color: var(--ink); }
+.way-pick { margin-top: 18px; padding: 14px 16px; background: var(--ink); color: var(--on); font: 500 14px/22px var(--font-sans); }
+.way-pick b { font-weight: 800; }
+
+/* 모바일 폭 */
+@container app (max-width: 767px) {
+  .cv:not(.sm):not(.cv-none) { padding: 8px 7px; }
+  .dc-cv .cv:not(.sm):not(.cv-none) { padding-top: 28px; }
+  .cv b { font-size: 10px; line-height: 13px; }
+  .cv small { display: none; }
+  .dc-ctrl .seg.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dc-ctrl .seg.four a { font-size: 13px; padding: 0 2px; }
+  .bt-ctrl .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .bt-ctrl .seg a { justify-content: center; }
+  .bt-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bt-stat { padding: 10px 12px 12px 0; }
+  .bt-stat + .bt-stat { padding-left: 12px; }
+  .bt-stat:nth-child(3) { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule); }
+  .bt-stat:nth-child(4) { border-top: 1px solid var(--rule); }
+  .bt-stat b { font-size: 22px; line-height: 28px; }
+  .bt-pod { grid-template-columns: minmax(0, 1fr); }
+  .bt-p, .bt-p.first { grid-template-columns: 88px minmax(0, 1fr); gap: 0 14px; padding: 14px 0; }
+  .bt-p + .bt-p { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule); }
+  .bt-p.first { grid-template-columns: 104px minmax(0, 1fr); }
+  .bt-p .no, .bt-p.first .no { font-size: 30px; line-height: 32px; }
+  .bt-p h3, .bt-p.first h3 { margin-top: 4px; font-size: 16px; line-height: 22px; }
+  .bt-p .bt-who { margin-top: 6px; }
+  .bt-p .link { margin-top: 6px; }
+  .bt-row { grid-template-columns: 26px 40px minmax(0, 1fr) auto; gap: 0 10px; align-items: start; }
+  .bt-row .bt-rk { padding-top: 2px; font-size: 15px; }
+  .bt-row .cv { width: 40px; }
+  .bt-row .bt-chg { grid-column: 4; grid-row: 1; padding-top: 3px; }
+  .bt-row .bt-who { margin-top: 3px; font-size: 12px; }
+  .yr-hero { padding: 24px 20px 26px; }
+  .yr-hero h1 { font-size: 30px; line-height: 38px; }
+  .yr-hero p { font-size: 14px; line-height: 21px; }
+  .yr-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 18px; }
+  .yr-num { padding: 12px 12px 12px 0; }
+  .yr-num + .yr-num { padding-left: 12px; }
+  .yr-num:nth-child(3) { padding-left: 0; border-left: 0; }
+  .yr-num:nth-child(n+3) { border-top: 1px solid color-mix(in srgb, var(--on) 35%, transparent); }
+  .yr-num b { font-size: 28px; line-height: 32px; }
+  .yr-book { grid-template-columns: 104px minmax(0, 1fr); gap: 0 14px; }
+  .yr-book .cv { grid-row: 1 / span 4; }
+  .yr-book h3 { margin-top: 8px; font-size: 20px; line-height: 26px; }
+  .yr-book .dc-a { font-size: 12px; line-height: 18px; }
+  .yr-book .bt-who { font-size: 13px; line-height: 18px; margin-top: 8px; }
+  .yr-book .bt-quote, .yr-book .row-gap { grid-column: 1 / -1; }
+  .yr-book .bt-quote { font-size: 14px; line-height: 22px; }
+  .yr-months { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 12px; }
+  .yr-m .cv, .yr-m.is-wait .yr-ph { width: 72px; }
+  .yr-cols { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- source: src/components/icon.tsx -->
+  <defs>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-chevL" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-chevR" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-chevD" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-arrowR" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  </defs>
+</svg>
+
+<div class="board">
+
+  <!-- ═══════════ 개요 ═══════════ -->
+  <section class="brief" data-doan-frame="brief" data-doan-title="개요 · 동아리 베스트 시안">
+    <h1>우리 동아리가 그동안 고른 책, 많이 고른 순서로</h1>
+    <p class="lead">구매 요청(<code>purchase_requests</code>)에 동아리가 그동안 산 책이 다 있어요. 시트 시절 기록도 옮겨 와 있고요. 취소 안 된 요청을 <b>책별로 모아 “몇 권 골랐나”로 순위</b>를 매기고, 보여 줄 자리를 <b>세 가지</b>로 그려 봤어요. 셋 다 같은 계산(<code>rankBooks()</code>)을 쓰고, <b>DB를 바꾸지 않고</b> 시작할 수 있어요. 요청은 지금도 멤버 모두에게 공개(시트 시절처럼)라 고른 사람 이름을 보여 줘도 공개 범위는 그대로예요.</p>
+    <ol class="phase flow">
+      <li class="now"><b>A · 뭐 읽지?에 ‘우리 동아리’ 탭 <span class="st">추천</span></b>베스트셀러 옆에 탭 하나. 같은 카드에 “7권 · 일지 6”. 보다가 그 자리에서 바로 요청해요.</li>
+      <li><b>B · 따로 화면 ‘동아리 베스트’</b>1–3위는 크게, 4–20위는 줄로. 기간·작가 순위, 누가 어느 회차에 샀는지, 일지 한 줄까지. 목차 메뉴와 뭐 읽지? 우리 동아리 탭에서 들어가요. 홈은 그대로.</li>
+      <li><b>C · 연말 결산 ‘2026 시끌북적’ <span class="st">12월에 맞춰</span></b>한 해에 한 번 여는 한 장. 올해의 책, 달마다 1위, 많이 읽은 작가, 나의 2026. 동아리 베스트(B) 아래 하위 페이지라 메뉴가 늘지 않아요. 홈은 그대로 두고 공지 창으로 한 번 알려요.</li>
+    </ol>
+
+    <table class="cmp">
+      <thead>
+        <tr><th></th><th class="rec">A · 뭐 읽지? 탭 (추천)</th><th>B · 따로 화면</th><th>C · 연말 결산</th></tr>
+      </thead>
+      <tbody>
+        <tr><th>들어가는 곳</th><td class="rec">구매 요청 → 뭐 읽지? → [우리 동아리] 탭</td><td>왼쪽 목차 ‘동아리 베스트’ · 뭐 읽지? 우리 동아리 탭 [모두 보기] · <b>홈은 그대로</b> (모바일 하단 탭엔 자리가 없어요)</td><td>동아리 베스트 아래 <code>/best/2026</code> · <b>홈은 그대로</b> · 공지 창 → 결산 · 동아리 베스트 머리 [2026 결산 보기] · 모바일은 내 기록 맨 위 줄도 (1월 말까지)</td></tr>
+        <tr><th>보여 주는 것</th><td class="rec">순위 카드 20권 + 고른 권수 · 일지 수 · 요청 버튼</td><td>1–3위 크게, 4–20위 줄 · 고른 사람 이름 · 회차별 · 일지 한 줄 · 순위 변동 · 작가 순위</td><td>올해 숫자 4개, 올해의 책, 달마다 1위 12칸, 작가 5, 나의 2026</td></tr>
+        <tr><th>잘 맞는 때</th><td class="rec"><b>“다른 사람들은 뭘 샀지?”</b>에서 바로 요청까지</td><td>둘러보기 · “누가 이 책 읽었지?” 물어보기</td><td>연말 모임 · Slack에 캡처해서 나누기</td></tr>
+        <tr><th>새로 만드는 것</th><td class="rec">탭 하나, 기간 칩, 카드 줄 “N권 · 일지 N”, 카드 상태 “내가 샀어요”</td><td>화면 하나 (시상대·줄 목록·펼침·작가 탭), 목차 메뉴</td><td>페이지 하나, 소식 하나 (<code>whats-new.ts</code>), B 머리 버튼 · 내 기록 줄 (기간 한정)</td></tr>
+        <tr><th>아쉬운 점</th><td class="rec">두 번 들어가야 보여요. 이름·회차는 안 보여요</td><td>가장 커요. 메뉴가 하나 늘어요</td><td>1년에 한 번. 평소엔 안 보여요</td></tr>
+        <tr><th>크기</th><td class="rec"><b>작음</b> · 카드·확인창·한도 계산 그대로</td><td><b>중간</b></td><td><b>중간</b> · B의 계산을 연도로 자르기만</td></tr>
+      </tbody>
+    </table>
+
+    <div class="brief-cols">
+      <div>
+        <h3>어떻게 세나 (자세한 건 ‘집계 기준’ 프레임)</h3>
+        <ul>
+          <li><b>취소 안 된 요청 전부.</b> 지금 요청 받는 회차도 넣어요 (요청 수정이 잦지 않아 순위가 크게 흔들리지 않아요).</li>
+          <li><b>점수는 권수.</b> 한 사람이 다른 회차에 같은 책을 또 고르면 2권. 동점이면 그 책 일지 수로 가르고, 그래도 같으면 <b>공동 순위</b>(9위 · 9위 · 11위).</li>
+          <li><b>같은 책 판단.</b> ISBN → 시트에서 옮긴 일지에 단 ISBN(<code>legacy_isbn</code>) → 그래도 없으면 제목(띄어쓰기·기호 빼고). 표지·가격은 지금 쓰는 yes24 캐시(<code>books</code>)에서.</li>
+          <li><b>2권 이상 고른 책만 순위에.</b> 한 번만 고른 책이 순위처럼 보이지 않게요. 2권 이상이 3권도 안 되면 “최근에 고른 책”으로 대신해요.</li>
+          <li><b>사람 순위는 만들지 않아요.</b> 한도가 모두 같아 “많이 산 사람”은 의미가 없고 비교 압박만 돼요. 개인 숫자는 C의 ‘나의 2026’처럼 본인에게만.</li>
+        </ul>
+      </div>
+      <div class="ask">
+        <h3>정한 것 · 12/8 구현</h3>
+        <ul>
+          <li class="pick"><b>A·B를 모두 만들면: 메뉴는 ‘동아리 베스트’ 하나, 결산은 그 아래.</b> A(뭐 읽지? 탭)는 요청하는 자리, B(동아리 베스트)는 둘러보는 자리, C(결산)는 B의 하위 페이지 <code>/best/2026</code>예요. <b>홈은 그대로</b> 두고 결산은 공지 창으로 한 번 알린 뒤, 동아리 베스트 머리 [2026 결산 보기]로 다시 들어와요. 2월부터는 그 자리가 ‘지난 결산’ 링크가 되어 해마다 쌓여요. 만든 순서는 B → C → A. 결산은 12월 1일 ~ 1월 31일에 앞에 내세워요(12월 회차는 읽는 달 기준이라 11월에 요청이 마감돼요).</li>
+          <li><i>Q1</i><span><b>권수로 세요.</b> 같은 사람이 두 번 고르면 2권. 고른 사람 수는 권수와 다를 때만 곁에 적어요(“7권 · 6명”).</span></li>
+          <li><i>Q2</i><span><b>요청 받는 중인 회차도 넣어요.</b> 요청 수정이 잦지 않아서요. 순위 변동은 마지막 회차를 빼고 센 순위와 견줘요.</span></li>
+          <li><i>Q3</i><span><b>고른 사람 이름은 보여 줘요.</b> 나간 멤버는 셈에는 넣고 이름은 ‘지난 멤버’로 가려요(여럿이면 ‘지난 멤버 N명’).</span></li>
+          <li><i>Q4</i><span><b>뭐 읽지?는 지금처럼 베스트셀러부터 열어요.</b> 우리 동아리 탭은 맨 앞에 두고, 소식 창·NEW로 알려요.</span></li>
+          <li><i>Q5</i><span><b>내 기록 맨 위에 결산 줄을 둬요</b> (12월 ~ 1월만). 하단 탭에 동아리 베스트가 없어 폰에서 다시 찾는 길이에요.</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="legend-new"><span><i></i>분홍 바탕 = 지금 화면에 새로 생기는 것</span><span>12/8에 A·B·C 모두 코드로 옮겼어요. 분홍은 A를 만들 때 지금 화면에 더해진 자리예요. 표지는 자리만, 책·사람·숫자는 예시예요.</span></p>
+  </section>
+
+  <!-- ═══════════ A 뭐 읽지? 탭 ═══════════ -->
+  <section class="grp" data-doan-id="g-a">
+    <div class="grp-top">
+      <span class="no">A</span>
+      <div><h2>뭐 읽지?에 ‘우리 동아리’ 탭<em>추천</em></h2><p class="route">/requests/discover?tab=club&amp;period=all → 같은 카드 → 같은 확인창에서 요청</p></div>
+      <div class="notes">
+        <div><b>바뀌는 것</b>탭 맨 앞에 [우리 동아리]. 이 탭에서는 분야 칩 자리에 기간 칩(전체 · 2026년 · 2025년 · 최근 3회차)이 와요. 카드 가격 위 “7권 · 일지 6”. 내가 예전에 산 책은 요청 버튼 대신 “내가 샀어요 · 25년 11월”. 탭 머리에 [동아리 베스트에서 모두 보기].</div>
+        <div><b>그대로인 것</b>위의 남은 금액 칸, 카드 모양, 순위 배지, 카드 상태(이미 요청·남은 금액 초과·한도 초과·보기 전용), 확인창, [더 보기]. 가격·표지는 yes24 캐시라 1시간마다 새로(정가는 캐시에 없어 판매가만). yes24에 없는 책(옛 시트·절판)은 표지 없음 칸에 [제목으로 찾기].</div>
+      </div>
+    </div>
+    <div class="frames">
+
+      <!-- A 데스크톱 -->
+      <div class="fw">
+        <p class="cap">A · 데스크톱 1280 · [우리 동아리] 탭 · 전체 기간 <span>· 이서연(2027년 1월 회차에 “작별하지 않는다” 15,120원 요청함, 남은 14,880원) · 9위가 둘(공동 순위) · 10번째 카드는 시트에서 옮긴 ISBN 없는 책 · 처음 여는 탭은 지금처럼 베스트셀러</span></p>
+        <div class="frame desk app-frame" data-doan-frame="a-desktop" data-doan-title="A 우리 동아리 탭 · 데스크톱" data-doan-implements="src/app/(app)/requests/discover/page.tsx">
+          <div class="shell">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#">홈</a><a class="nav" href="#" aria-current="page">구매 요청</a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                </nav>
+                <div class="who"><b>이서연</b>멤버</div>
+              </div>
+            </aside>
+            <div class="maincol">
+              <main>
+                <div class="page-head">
+                  <div>
+                    <a class="dc-back" href="#"><svg class="ic"><use href="#i-chevL"/></svg>책 요청</a>
+                    <h1 class="t-title">뭐 읽지?</h1>
+                    <p class="page-sub"><span><span class="is-new">동아리가 고른 책이나</span> yes24 추천 목록에서 고르거나 제목·작가로 찾아 바로 요청해요. 표지를 누르면 yes24 상품 페이지가 열려요. 금액은 yes24 판매가예요.</span></p>
+                  </div>
+                </div>
+
+                <div class="dc-budget">
+                  <div class="dc-bud-k"><span>2027년 1월 회차에 담을 수 있는 금액</span><b>14,880<small>원</small></b></div>
+                  <div class="dc-bud-g">
+                    <div class="gauge" role="meter" aria-valuenow="15120" aria-valuemax="30000"><span class="g-used" style="width:50.4%"></span></div>
+                    <div class="legend"><span><i class="sw-used"></i>요청 1권 <b>15,120</b></span><span>남음 <b>14,880</b></span><span>한도 30,000</span></div>
+                  </div>
+                  <div class="dc-bud-d">요청 마감 <b>12/12(토)</b><span class="dday">D-4</span></div>
+                </div>
+
+                <section class="block" aria-labelledby="ad-h">
+                  <form class="sx" role="search" onsubmit="return false">
+                    <div class="sx-box">
+                      <svg class="ic"><use href="#i-search"/></svg>
+                      <input class="input" type="search" placeholder="제목·작가·출판사·ISBN으로 찾기" aria-label="책 찾기">
+                    </div>
+                    <button class="btn btn-primary" type="submit">찾기</button>
+                  </form>
+                  <h2 class="sr-only" id="ad-h">추천 목록</h2>
+                  <div class="dc-ctrl">
+                    <div class="seg" role="group" aria-label="추천 목록">
+                      <a href="#" aria-current="true" class="nw" data-doan-id="a-tab">우리 동아리</a><a href="#">베스트셀러</a><a href="#">스테디셀러</a><a href="#">주목할 신간</a>
+                    </div>
+                    <span class="hint is-new">시끌북적 멤버가 고른 책 512권 · 지금 요청 받는 회차까지 · <a class="link" href="#" data-doan-id="a-to-best">동아리 베스트에서 모두 보기</a></span>
+                  </div>
+                  <nav class="dc-cats nw" aria-label="기간" data-doan-id="a-period">
+                    <a href="#" aria-current="true">전체 · 25년 3월부터</a><a href="#">2026년</a><a href="#">2025년</a><a href="#">최근 3회차</a>
+                  </nav>
+
+                  <ol class="dc-grid" data-doan-id="a-grid">
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v1"><b>소년이 온다</b><small>한강</small></span><span class="dc-rank">1</span></a>
+                      <h3 class="dc-t">소년이 온다</h3>
+                      <p class="dc-a">한강 · 창비</p>
+                      <p class="bt-who is-new"><svg class="ic"><use href="#i-users"/></svg>7권<span>· 일지 6</span></p>
+                      <p class="dc-p"><b>13,500원</b></p>
+                      <div class="dc-acts"><div class="dc-mine is-new" data-doan-id="a-mine"><span class="mark ok">내가 샀어요 · 25년 11월</span><a class="link" href="#">내 기록</a></div></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v4"><b>이처럼 사소한 것들</b><small>클레어 키건</small></span><span class="dc-rank">2</span></a>
+                      <h3 class="dc-t">이처럼 사소한 것들</h3>
+                      <p class="dc-a">클레어 키건 · 다산책방</p>
+                      <p class="bt-who is-new"><svg class="ic"><use href="#i-users"/></svg>6권<span>· 일지 6</span></p>
+                      <p class="dc-p"><b>11,700원</b></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v2"><b>불편한 편의점</b><small>김호연</small></span><span class="dc-rank">3</span></a>
+                      <h3 class="dc-t">불편한 편의점</h3>
+                      <p class="dc-a">김호연 · 나무옆의자</p>
+                      <p class="bt-who is-new"><svg class="ic"><use href="#i-users"/></svg>5권<span>· 일지 4</span></p>
+                      <p class="dc-p"><b>12,600원</b></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v6"><b>작별하지 않는다</b><small>한강</small></span><span class="dc-rank">4</span></a>
+                      <h3 class="dc-t">작별하지 않는다</h3>
+                      <p class="dc-a">한강 · 문학동네</p>
+                      <p class="bt-who is-new"><svg class="ic"><use href="#i-users"/></svg>5권<span>· 일지 3</span></p>
+                      <p class="dc-p"><b>15,120원</b></p>
+                      <div class="dc-acts"><div class="dc-done"><span class="mark ok">이미 요청했어요</span><a class="link" href="#">내 요청</a></div></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#"><span class="cv v5"><b>도둑맞은 집중력</b><small>요한 하리</small></span><span class="dc-rank">5</span></a>
+                      <h3 class="dc-t">도둑맞은 집중력</h3>
+                      <p class="dc-a">요한 하리 · 어크로스</p>
+                      <p class="bt-who is-new"><svg class="ic"><use href="#i-users"/></svg>4권<span>· 일지 4</span></p>
+                      <p class="dc-p"><b>16,920원</b></p>
+                      <div class="dc-acts"><p class="dc-over">남은 금액보다 2,040원 비싸요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v3"><b>이토록 평범한 미래</b><small>김연수</small></span><span class="dc-rank">6</span></a>
+                      <h3 class="dc-t">이토록 평범한 미래</h3>
+                      <p class="dc-a">김연수 · 문학동네</p>
+                      <p class="bt-who is-new"><svg class="ic"><use href="#i-users"/></svg>4권<span>· 일지 3</span></p>
+                      <p class="dc-p"><b>13,500원</b></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v4"><b>맡겨진 소녀</b><small>클레어 키건</small></span><span class="dc-rank">7</span></a>
+                      <h3 class="dc-t">맡겨진 소녀</h3>
+                      <p class="dc-a">클레어 키건 · 다산책방</p>
+                      <p class="bt-who is-new"><svg class="ic"><use href="#i-users"/></svg>4권<span>· 일지 2</span></p>
+                      <p class="dc-p"><b>11,700원</b></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#"><span class="cv v1"><b>물고기는 존재하지 않는다</b><small>룰루 밀러</small></span><span class="dc-rank">8</span></a>
+                      <h3 class="dc-t">물고기는 존재하지 않는다</h3>
+                      <p class="dc-a">룰루 밀러 · 곰출판</p>
+                      <p class="bt-who is-new"><svg class="ic"><use href="#i-users"/></svg>3권<span>· 일지 3</span></p>
+                      <p class="dc-p"><b>15,300원</b></p>
+                      <div class="dc-acts"><p class="dc-over">남은 금액보다 420원 비싸요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v2"><b>아주 희미한 빛으로도</b><small>최은영</small></span><span class="dc-rank">9</span></a>
+                      <h3 class="dc-t">아주 희미한 빛으로도</h3>
+                      <p class="dc-a">최은영 · 문학동네</p>
+                      <p class="bt-who is-new"><svg class="ic"><use href="#i-users"/></svg>3권<span>· 일지 2</span></p>
+                      <p class="dc-p"><b>13,500원</b></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc" data-doan-id="a-nocover">
+                      <span class="dc-cv"><span class="cv cv-none"><svg class="ic"><use href="#i-book"/></svg></span><span class="dc-rank">9</span></span>
+                      <h3 class="dc-t">데미안</h3>
+                      <p class="dc-a">헤르만 헤세</p>
+                      <p class="bt-who is-new"><svg class="ic"><use href="#i-users"/></svg>3권<span>· 일지 2</span></p>
+                      <p class="dc-p is-new"><span class="dc-st">yes24에서 못 찾았어요</span></p>
+                      <div class="dc-acts"><a class="btn btn-sm is-new" href="#"><svg class="ic"><use href="#i-search"/></svg>제목으로 찾기</a></div>
+                    </li>
+                  </ol>
+                  <div class="dc-more"><a class="btn" href="#">더 보기 · 11–20위</a></div>
+                </section>
+              </main>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- A 모바일 -->
+      <div class="fw">
+        <p class="cap">A · 모바일 390 <span>· 탭 넷이 한 줄에 · 기간 칩은 옆으로 밀어요 · 카드는 지금 모바일처럼 줄 목록</span></p>
+        <div class="frame mob app-frame" data-doan-frame="a-mobile" data-doan-title="A 우리 동아리 탭 · 모바일" data-doan-implements="src/app/(app)/requests/discover/page.tsx">
+          <div class="shell">
+            <div class="maincol">
+              <header class="appbar"><a class="logo" href="#">시끌북적</a><div class="appbar-right"><span class="mono" aria-hidden="true">서</span></div></header>
+              <main>
+                <div class="page-head">
+                  <div>
+                    <a class="dc-back" href="#"><svg class="ic"><use href="#i-chevL"/></svg>책 요청</a>
+                    <h1 class="t-title">뭐 읽지?</h1>
+                  </div>
+                </div>
+                <div class="dc-budget">
+                  <div class="dc-bud-k"><span>2027년 1월 회차에 담을 수 있는 금액</span><b>14,880<small>원</small></b></div>
+                  <div class="dc-bud-d">마감 <b>12/12</b><span class="dday">D-4</span></div>
+                  <div class="dc-bud-g"><div class="gauge"><span class="g-used" style="width:50.4%"></span></div></div>
+                </div>
+                <section class="block" aria-labelledby="am-h">
+                  <form class="sx" role="search" onsubmit="return false">
+                    <div class="sx-box">
+                      <svg class="ic"><use href="#i-search"/></svg>
+                      <input class="input" type="search" placeholder="제목·작가·ISBN" aria-label="책 찾기">
+                    </div>
+                    <button class="btn btn-primary" type="submit" aria-label="찾기"><svg class="ic"><use href="#i-search"/></svg></button>
+                  </form>
+                  <h2 class="sr-only" id="am-h">추천 목록</h2>
+                  <div class="dc-ctrl">
+                    <div class="seg four" role="group" aria-label="추천 목록">
+                      <a href="#" aria-current="true" class="is-new">동아리</a><a href="#">베스트</a><a href="#">스테디</a><a href="#">신간</a>
+                    </div>
+                    <span class="hint is-new">멤버가 고른 책 512권 · <a class="link" href="#">동아리 베스트에서 모두 보기</a></span>
+                  </div>
+                  <nav class="dc-cats nw" aria-label="기간">
+                    <a href="#" aria-current="true">전체</a><a href="#">2026년</a><a href="#">2025년</a><a href="#">최근 3회차</a>
+                  </nav>
+                  <ol class="dc-grid">
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v1"><b>소년이 온다</b></span><span class="dc-rank">1</span></a>
+                      <h3 class="dc-t">소년이 온다</h3>
+                      <p class="dc-a">한강 · 창비</p>
+                      <p class="bt-who is-new"><svg class="ic"><use href="#i-users"/></svg>7권<span>· 일지 6</span></p>
+                      <p class="dc-p"><b>13,500원</b></p>
+                      <div class="dc-acts"><div class="dc-mine is-new"><span class="mark ok">내가 샀어요 · 25년 11월</span><a class="link" href="#">내 기록</a></div></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v4"><b>이처럼 사소한 것들</b></span><span class="dc-rank">2</span></a>
+                      <h3 class="dc-t">이처럼 사소한 것들</h3>
+                      <p class="dc-a">클레어 키건 · 다산책방</p>
+                      <p class="bt-who is-new"><svg class="ic"><use href="#i-users"/></svg>6권<span>· 일지 6</span></p>
+                      <p class="dc-p"><b>11,700원</b></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v2"><b>불편한 편의점</b></span><span class="dc-rank">3</span></a>
+                      <h3 class="dc-t">불편한 편의점</h3>
+                      <p class="dc-a">김호연 · 나무옆의자</p>
+                      <p class="bt-who is-new"><svg class="ic"><use href="#i-users"/></svg>5권<span>· 일지 4</span></p>
+                      <p class="dc-p"><b>12,600원</b></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v6"><b>작별하지 않는다</b></span><span class="dc-rank">4</span></a>
+                      <h3 class="dc-t">작별하지 않는다</h3>
+                      <p class="dc-a">한강 · 문학동네</p>
+                      <p class="bt-who is-new"><svg class="ic"><use href="#i-users"/></svg>5권<span>· 일지 3</span></p>
+                      <p class="dc-p"><b>15,120원</b></p>
+                      <div class="dc-acts"><div class="dc-done"><span class="mark ok">이미 요청했어요</span><a class="link" href="#">내 요청</a></div></div>
+                    </li>
+                  </ol>
+                </section>
+              </main>
+            </div>
+            <nav class="tabs" aria-label="하단 메뉴"><a href="#">홈</a><a href="#" aria-current="page">구매 요청</a><a href="#">일지</a><a href="#">내 기록</a></nav>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════ B 따로 화면 ═══════════ -->
+  <section class="grp" data-doan-id="g-b">
+    <div class="grp-top">
+      <span class="no">B</span>
+      <div><h2>따로 화면 ‘동아리 베스트’</h2><p class="route">/best?period=all&amp;by=book · 왼쪽 목차 ‘동아리 베스트’ · 뭐 읽지? 우리 동아리 탭 [모두 보기] · 홈은 그대로</p></div>
+      <div class="notes">
+        <div><b>화면</b>위에 숫자 4개(고른 책·서로 다른 책·2권 이상 고른 책·회차 수), 1–3위는 크게, 4–20위는 줄. 줄을 누르면 회차별로 누가 샀는지와 일지 한 줄, 요청 버튼이 펼쳐져요. [작가] 탭은 결산의 ‘많이 읽은 작가’ 줄 모양으로 20위까지 (권수 · 종).</div>
+        <div><b>순위 변동</b>마지막 회차를 빼고 센 순위와 비교해 ▲2 · ▼1 · NEW. 지금 요청 받는 회차도 세서 요청이 들어오면 바뀌어요. 비교할 회차가 없으면(처음, 기간 ‘2025년’) 변동 칸을 숨겨요.</div>
+      </div>
+    </div>
+    <div class="frames">
+
+      <!-- B 데스크톱 -->
+      <div class="fw">
+        <p class="cap">B · 데스크톱 1280 · 전체 기간 · 6위를 펼친 상태 <span>· 목차 ‘동아리 베스트’에 소식 뒤 2주 NEW (whats-new 규칙 그대로) · 고른 사람 이름은 최근에 고른 3명까지, 나머지는 “외 N명” · 나간 멤버는 ‘지난 멤버’ · 줄을 누르면 펼쳐요(<code>&lt;details&gt;</code>) · [이 책 요청하기]는 뭐 읽지? 검색으로 그 책을 찾아 같은 확인창에서 요청</span></p>
+        <div class="frame desk app-frame" data-doan-frame="b-desktop" data-doan-title="B 동아리 베스트 · 데스크톱" data-doan-implements="src/app/(app)/best/page.tsx">
+          <div class="shell">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#">홈</a><a class="nav" href="#">구매 요청</a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#" aria-current="page" data-doan-id="b-nav">동아리 베스트<small>NEW</small></a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                </nav>
+                <div class="who"><b>이서연</b>멤버</div>
+              </div>
+            </aside>
+            <div class="maincol">
+              <main>
+                <div class="page-head">
+                  <div>
+                    <h1 class="t-title">동아리 베스트</h1>
+                    <p class="page-sub">시끌북적이 그동안 고른 책을 모아, 많이 고른 순서로 보여 줘요. 지금 요청 받는 회차까지 세요.</p>
+                  </div>
+                </div>
+
+                <section class="block" aria-labelledby="bd-h">
+                  <h2 class="sr-only" id="bd-h">순위</h2>
+                  <div class="bt-ctrl">
+                    <div class="seg" role="group" aria-label="무엇의 순위"><a href="#" aria-current="true">책</a><a href="#">작가</a></div>
+                    <div class="seg" role="group" aria-label="기간"><a href="#" aria-current="true">전체</a><a href="#">2026년</a><a href="#">2025년</a><a href="#">최근 3회차</a></div>
+                  </div>
+
+                  <div class="bt-stats" data-doan-id="b-stats">
+                    <div class="bt-stat"><span>고른 책</span><b>512<small>권</small></b><em>25년 3월 ~ 27년 1월</em></div>
+                    <div class="bt-stat"><span>서로 다른 책</span><b>338<small>종</small></b><em>ISBN·제목으로 묶어서</em></div>
+                    <div class="bt-stat"><span>2권 이상 고른 책</span><b>41<small>종</small></b><em>순위에 드는 책</em></div>
+                    <div class="bt-stat"><span>회차</span><b>21<small>번</small></b><em>2027년 1월 회차는 요청 받는 중</em></div>
+                  </div>
+
+                  <ol class="bt-pod" data-doan-id="b-podium">
+                    <li class="bt-p first">
+                      <span class="cv v1"><b>소년이 온다</b><small>한강</small></span>
+                      <span class="no">1<small>–</small></span>
+                      <h3>소년이 온다</h3>
+                      <p class="dc-a">한강 · 창비</p>
+                      <p class="bt-who"><svg class="ic"><use href="#i-users"/></svg>7권<span>· 일지 6</span></p>
+                      <p class="bt-names"><b>김민준 · 박지우 · 이서연</b> 외 4명</p>
+                    </li>
+                    <li class="bt-p">
+                      <span class="cv v4"><b>이처럼 사소한 것들</b><small>클레어 키건</small></span>
+                      <span class="no">2<small>▲1</small></span>
+                      <h3>이처럼 사소한 것들</h3>
+                      <p class="dc-a">클레어 키건 · 다산책방</p>
+                      <p class="bt-who"><svg class="ic"><use href="#i-users"/></svg>6권<span>· 일지 6</span></p>
+                      <p class="bt-names"><b>최유나 · 정하은 · 윤서아</b> 외 3명</p>
+                    </li>
+                    <li class="bt-p">
+                      <span class="cv v2"><b>불편한 편의점</b><small>김호연</small></span>
+                      <span class="no">3<small>▼1</small></span>
+                      <h3>불편한 편의점</h3>
+                      <p class="dc-a">김호연 · 나무옆의자</p>
+                      <p class="bt-who"><svg class="ic"><use href="#i-users"/></svg>5권<span>· 일지 4</span></p>
+                      <p class="bt-names"><b>강도윤 · 장민서 · 임지호</b> 외 2명</p>
+                    </li>
+                  </ol>
+
+                  <div class="bt-list" data-doan-id="b-list">
+                    <div class="bt-lh"><span>순위</span><span>변동</span><span></span><span>책</span><span>고른 사람</span><span>일지</span><span>마지막으로 고른</span><span></span></div>
+                    <div class="bt-row">
+                      <span class="bt-rk">4</span><span class="bt-chg">▲3</span>
+                      <span class="cv sm v6"></span>
+                      <div><p class="bt-t">작별하지 않는다</p><p class="dc-a">한강 · 문학동네</p></div>
+                      <div><p class="bt-who">5권</p><p class="bt-names">한예린 · 오승우 · 서지민 외 2명</p></div>
+                      <span class="bt-jn">3</span><span class="bt-last">26년 11월</span>
+                      <button class="icon-btn" type="button" aria-label="펼치기"><svg class="ic"><use href="#i-chevD"/></svg></button>
+                    </div>
+                    <div class="bt-row">
+                      <span class="bt-rk">5</span><span class="bt-chg eq">–</span>
+                      <span class="cv sm v5"></span>
+                      <div><p class="bt-t">도둑맞은 집중력</p><p class="dc-a">요한 하리 · 어크로스</p></div>
+                      <div><p class="bt-who">4권</p><p class="bt-names">김민준 · 정하은 · 박지우 외 1명</p></div>
+                      <span class="bt-jn">4</span><span class="bt-last">26년 7월</span>
+                      <button class="icon-btn" type="button" aria-label="펼치기"><svg class="ic"><use href="#i-chevD"/></svg></button>
+                    </div>
+                    <div class="bt-row is-open" data-doan-id="b-open">
+                      <span class="bt-rk">6</span><span class="bt-chg dn">▼1</span>
+                      <span class="cv sm v3"></span>
+                      <div><p class="bt-t">이토록 평범한 미래</p><p class="dc-a">김연수 · 문학동네</p></div>
+                      <div><p class="bt-who">4권</p><p class="bt-names">최유나 · 신유진 · 권태윤 외 1명</p></div>
+                      <span class="bt-jn">3</span><span class="bt-last">26년 5월</span>
+                      <button class="icon-btn" type="button" aria-label="접기" aria-expanded="true"><svg class="ic"><use href="#i-chevD"/></svg></button>
+                    </div>
+                    <div class="bt-detail">
+                      <div>
+                        <h4>회차별로 고른 사람</h4>
+                        <ul class="bt-cyc">
+                          <li><b>26년 5월</b><span>권태윤</span></li>
+                          <li><b>26년 1월</b><span>신유진</span></li>
+                          <li><b>25년 6월</b><span>최유나 · 지난 멤버</span></li>
+                        </ul>
+                      </div>
+                      <div>
+                        <h4>일지에서 한 줄</h4>
+                        <p class="bt-quote">“미래는 이미 정해져 있는 게 아니라 지금 내가 기억하는 방식으로 다시 쓰인다는 말이 오래 남았다.”<cite>최유나 · 25년 6월 일지</cite></p>
+                        <a class="link" href="#">25년 6월 모두의 일지 보기</a>
+                      </div>
+                      <div class="acts">
+                        <a class="btn btn-sm btn-primary" href="#">이 책 요청하기 · 13,500원</a>
+                        <p class="hint">2027년 1월 회차 · 남은 14,880원</p>
+                      </div>
+                    </div>
+                    <div class="bt-row">
+                      <span class="bt-rk">7</span><span class="bt-chg"><span class="new-tag">NEW</span></span>
+                      <span class="cv sm v4"></span>
+                      <div><p class="bt-t">맡겨진 소녀</p><p class="dc-a">클레어 키건 · 다산책방</p></div>
+                      <div><p class="bt-who">4권</p><p class="bt-names">윤서아 · 장민서 · 한예린 외 1명</p></div>
+                      <span class="bt-jn">2</span><span class="bt-last">26년 11월</span>
+                      <button class="icon-btn" type="button" aria-label="펼치기"><svg class="ic"><use href="#i-chevD"/></svg></button>
+                    </div>
+                    <div class="bt-row">
+                      <span class="bt-rk">8</span><span class="bt-chg dn">▼2</span>
+                      <span class="cv sm v1"></span>
+                      <div><p class="bt-t">물고기는 존재하지 않는다</p><p class="dc-a">룰루 밀러 · 곰출판</p></div>
+                      <div><p class="bt-who">3권</p><p class="bt-names">오승우 · 임지호 · 강도윤</p></div>
+                      <span class="bt-jn">3</span><span class="bt-last">26년 2월</span>
+                      <button class="icon-btn" type="button" aria-label="펼치기"><svg class="ic"><use href="#i-chevD"/></svg></button>
+                    </div>
+                    <div class="bt-row">
+                      <span class="bt-rk">9</span><span class="bt-chg dn">▼1</span>
+                      <span class="cv sm v2"></span>
+                      <div><p class="bt-t">아주 희미한 빛으로도</p><p class="dc-a">최은영 · 문학동네</p></div>
+                      <div><p class="bt-who">3권</p><p class="bt-names">서지민 · 정하은 · 이서연</p></div>
+                      <span class="bt-jn">2</span><span class="bt-last">26년 4월</span>
+                      <button class="icon-btn" type="button" aria-label="펼치기"><svg class="ic"><use href="#i-chevD"/></svg></button>
+                    </div>
+                    <div class="bt-row">
+                      <span class="bt-rk">9</span><span class="bt-chg dn">▼1</span>
+                      <span class="cv sm cv-none"><svg class="ic"><use href="#i-book"/></svg></span>
+                      <div><p class="bt-t">데미안</p><p class="dc-a">헤르만 헤세 · 시트에서 옮긴 기록</p></div>
+                      <div><p class="bt-who">3권</p><p class="bt-names">김민준 · 황보람 · 신유진</p></div>
+                      <span class="bt-jn">2</span><span class="bt-last">25년 4월</span>
+                      <button class="icon-btn" type="button" aria-label="펼치기"><svg class="ic"><use href="#i-chevD"/></svg></button>
+                    </div>
+                    <div class="bt-row">
+                      <span class="bt-rk">11</span><span class="bt-chg"><span class="new-tag">NEW</span></span>
+                      <span class="cv sm v6"></span>
+                      <div><p class="bt-t">혼모노</p><p class="dc-a">성해나 · 창비</p></div>
+                      <div><p class="bt-who">3권</p><p class="bt-names">박지우 · 권태윤 · 오승우</p></div>
+                      <span class="bt-jn">1</span><span class="bt-last">26년 9월</span>
+                      <button class="icon-btn" type="button" aria-label="펼치기"><svg class="ic"><use href="#i-chevD"/></svg></button>
+                    </div>
+                  </div>
+                  <div class="bt-more"><a class="btn" href="#">더 보기 · 12–20위</a></div>
+                </section>
+              </main>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- B 모바일 -->
+      <div class="fw">
+        <p class="cap">B · 모바일 390 <span>· 하단 탭은 그대로 넷(자리가 없어요). 뭐 읽지? 우리 동아리 탭의 [모두 보기]로 들어와 구매 요청 탭에 불 · 1–3위도 줄로, 표지만 조금 크게</span></p>
+        <div class="frame mob app-frame" data-doan-frame="b-mobile" data-doan-title="B 동아리 베스트 · 모바일" data-doan-implements="src/app/(app)/best/page.tsx">
+          <div class="shell">
+            <div class="maincol">
+              <header class="appbar"><a class="logo" href="#">시끌북적</a><div class="appbar-right"><span class="mono" aria-hidden="true">서</span></div></header>
+              <main>
+                <div class="page-head">
+                  <div>
+                    <a class="dc-back" href="#"><svg class="ic"><use href="#i-chevL"/></svg>뭐 읽지?</a>
+                    <h1 class="t-title">동아리 베스트</h1>
+                    <p class="page-sub">시끌북적이 그동안 고른 책을 모아, 많이 고른 순서로 보여 줘요. 지금 요청 받는 회차까지 세요.</p>
+                  </div>
+                </div>
+                <section class="block" aria-labelledby="bm-h">
+                  <h2 class="sr-only" id="bm-h">순위</h2>
+                  <div class="bt-ctrl">
+                    <div class="seg" role="group" aria-label="무엇의 순위"><a href="#" aria-current="true">책</a><a href="#">작가</a></div>
+                  </div>
+                  <nav class="dc-cats" aria-label="기간"><a href="#" aria-current="true">전체</a><a href="#">2026년</a><a href="#">2025년</a><a href="#">최근 3회차</a></nav>
+                  <div class="bt-stats">
+                    <div class="bt-stat"><span>고른 책</span><b>512<small>권</small></b></div>
+                    <div class="bt-stat"><span>서로 다른 책</span><b>338<small>종</small></b></div>
+                    <div class="bt-stat"><span>2권 이상 고른 책</span><b>41<small>종</small></b></div>
+                    <div class="bt-stat"><span>회차</span><b>21<small>번</small></b></div>
+                  </div>
+                  <ol class="bt-pod">
+                    <li class="bt-p first">
+                      <span class="cv v1"><b>소년이 온다</b></span>
+                      <span class="no">1</span>
+                      <h3>소년이 온다</h3>
+                      <p class="dc-a">한강 · 창비</p>
+                      <p class="bt-who"><svg class="ic"><use href="#i-users"/></svg>7권<span>· 일지 6</span></p>
+                      <p class="bt-names">김민준 · 박지우 · 이서연 외 4명</p>
+                    </li>
+                    <li class="bt-p">
+                      <span class="cv v4"><b>이처럼 사소한 것들</b></span>
+                      <span class="no">2<small>▲1</small></span>
+                      <h3>이처럼 사소한 것들</h3>
+                      <p class="dc-a">클레어 키건 · 다산책방</p>
+                      <p class="bt-who"><svg class="ic"><use href="#i-users"/></svg>6권<span>· 일지 6</span></p>
+                      <p class="bt-names">최유나 · 정하은 · 윤서아 외 3명</p>
+                    </li>
+                    <li class="bt-p">
+                      <span class="cv v2"><b>불편한 편의점</b></span>
+                      <span class="no">3<small>▼1</small></span>
+                      <h3>불편한 편의점</h3>
+                      <p class="dc-a">김호연 · 나무옆의자</p>
+                      <p class="bt-who"><svg class="ic"><use href="#i-users"/></svg>5권<span>· 일지 4</span></p>
+                      <p class="bt-names">강도윤 · 장민서 · 임지호 외 2명</p>
+                    </li>
+                  </ol>
+                  <div class="bt-list">
+                    <div class="bt-row">
+                      <span class="bt-rk">4</span><span class="cv sm v6"></span>
+                      <div><p class="bt-t">작별하지 않는다</p><p class="dc-a">한강 · 문학동네</p><p class="bt-who">5권<span>· 일지 3</span></p></div>
+                      <span class="bt-chg">▲3</span>
+                    </div>
+                    <div class="bt-row">
+                      <span class="bt-rk">5</span><span class="cv sm v5"></span>
+                      <div><p class="bt-t">도둑맞은 집중력</p><p class="dc-a">요한 하리 · 어크로스</p><p class="bt-who">4권<span>· 일지 4</span></p></div>
+                      <span class="bt-chg eq">–</span>
+                    </div>
+                    <div class="bt-row">
+                      <span class="bt-rk">6</span><span class="cv sm v3"></span>
+                      <div><p class="bt-t">이토록 평범한 미래</p><p class="dc-a">김연수 · 문학동네</p><p class="bt-who">4권<span>· 일지 3</span></p></div>
+                      <span class="bt-chg dn">▼1</span>
+                    </div>
+                    <div class="bt-row">
+                      <span class="bt-rk">7</span><span class="cv sm v4"></span>
+                      <div><p class="bt-t">맡겨진 소녀</p><p class="dc-a">클레어 키건 · 다산책방</p><p class="bt-who">4권<span>· 일지 2</span></p></div>
+                      <span class="bt-chg"><span class="new-tag">NEW</span></span>
+                    </div>
+                  </div>
+                  <div class="dc-more"><a class="btn" href="#">더 보기 · 8–20위</a></div>
+                </section>
+              </main>
+            </div>
+            <nav class="tabs" aria-label="하단 메뉴"><a href="#">홈</a><a href="#" aria-current="page">구매 요청</a><a href="#">일지</a><a href="#">내 기록</a></nav>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════ C 연말 결산 ═══════════ -->
+  <section class="grp" data-doan-id="g-c">
+    <div class="grp-top">
+      <span class="no">C</span>
+      <div><h2>연말 결산 ‘2026 시끌북적’<em>12월에 맞춰</em></h2><p class="route">동아리 베스트 아래 /best/2026 · 홈은 그대로 · 공지 창으로 알리고, 12월 ~ 1월엔 동아리 베스트 머리 [2026 결산 보기]</p></div>
+      <div class="notes">
+        <div><b>보여 주는 것</b>숫자 4개, 2026의 책(1위 + 일지 한 줄), 달마다 가장 많이 고른 책 12칸(2권 이상 고른 책이 없으면 “겹친 책이 없어요”), 많이 읽은 작가 5, 나의 2026(본인에게만, 보기 전용은 숨김).</div>
+        <div><b>계산은 B와 같아요</b>기간을 그해 1–12월 회차로 자른 <code>rankBooks()</code>. 달마다 1위는 회차 하나로 자른 것. 동점이면 둘 다 보여 줘요(“외 1권”). 지난해(<code>/best/2025</code>)도 같은 화면으로 열려요.</div>
+      </div>
+    </div>
+    <div class="frames">
+
+      <!-- C 데스크톱 -->
+      <div class="fw">
+        <p class="cap">C · 데스크톱 1280 · 12월 1일부터 (12월 회차는 11월에 요청 마감) · 동아리 베스트 아래 <span>· 목차는 ‘동아리 베스트’에 불, 머리에 [‹ 동아리 베스트] · 연말에만 쓰는 화면이라 머리를 검게 뒤집었어요 · 숫자는 1–12월 회차(읽는 달)</span></p>
+        <div class="frame desk app-frame" data-doan-frame="c-desktop" data-doan-title="C 2026 결산 · 데스크톱" data-doan-implements="src/app/(app)/best/[year]/page.tsx">
+          <div class="shell">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#">홈</a><a class="nav" href="#">구매 요청</a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#" aria-current="page">동아리 베스트<small>NEW</small></a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                </nav>
+                <div class="who"><b>이서연</b>멤버</div>
+              </div>
+            </aside>
+            <div class="maincol">
+              <main>
+                <a class="dc-back" href="#" style="margin-bottom:-28px"><svg class="ic"><use href="#i-chevL"/></svg>동아리 베스트</a>
+                <header class="yr-hero" data-doan-id="c-hero">
+                  <p class="yr-kick">시끌북적 2026 결산</p>
+                  <h1>올해 우리는 291권을 함께 읽었어요</h1>
+                  <p>12번의 회차 · 19명이 함께했어요</p>
+                  <div class="yr-nums">
+                    <div class="yr-num"><b>291<small>권</small></b><span>고른 책</span></div>
+                    <div class="yr-num"><b>207<small>종</small></b><span>서로 다른 책</span></div>
+                    <div class="yr-num"><b>214<small>편</small></b><span>쓴 일지</span></div>
+                    <div class="yr-num"><b>19<small>명</small></b><span>함께한 멤버</span></div>
+                  </div>
+                </header>
+
+                <section class="block" aria-labelledby="cy-h" data-doan-id="c-book">
+                  <div class="yr-sec-h"><h2 class="t-heading" id="cy-h">2026의 책</h2><p>2026년에 가장 많이 고른 책</p></div>
+                  <div class="yr-book">
+                    <span class="cv v4"><b>이처럼 사소한 것들</b><small>클레어 키건</small></span>
+                    <span class="yr-label">2026 · 1위</span>
+                    <h3>이처럼 사소한 것들</h3>
+                    <p class="dc-a">클레어 키건 · 다산책방</p>
+                    <p class="bt-who"><svg class="ic"><use href="#i-users"/></svg>6권 골랐어요<span>· 일지 6 · 3월에 가장 많이</span></p>
+                    <p class="bt-quote">“짧은 소설인데 다 읽고 한참 앉아 있었다. 모른 척하지 않는 일이 얼마나 큰 용기인지.”<cite>박지우 · 3월 일지</cite></p>
+                    <div class="row-gap"><a class="btn btn-sm" href="#">2026년 순위 20권 보기</a></div>
+                  </div>
+                </section>
+
+                <section class="block" aria-labelledby="cm-h" data-doan-id="c-months">
+                  <div class="yr-sec-h"><h2 class="t-heading" id="cm-h">달마다 가장 많이 고른 책</h2><p>회차 하나에서 가장 많이 고른 책 · 같으면 둘 다</p></div>
+                  <ol class="yr-months">
+                    <li class="yr-m"><span class="mo">1월</span><span class="cv v2"><b>불편한 편의점 2</b></span><p class="dc-t">불편한 편의점 2</p><p class="bt-who">4권</p></li>
+                    <li class="yr-m"><span class="mo">2월</span><span class="cv v1"><b>물고기는 존재하지 않는다</b></span><p class="dc-t">물고기는 존재하지 않는다</p><p class="bt-who">3권</p></li>
+                    <li class="yr-m"><span class="mo">3월</span><span class="cv v4"><b>이처럼 사소한 것들</b></span><p class="dc-t">이처럼 사소한 것들</p><p class="bt-who">5권</p></li>
+                    <li class="yr-m"><span class="mo">4월</span><span class="cv v2"><b>아주 희미한 빛으로도</b></span><p class="dc-t">아주 희미한 빛으로도</p><p class="bt-who">3권</p></li>
+                    <li class="yr-m is-tie"><span class="mo">5월</span><span class="cv v3"><b>이토록 평범한 미래</b></span><p class="dc-t">이토록 평범한 미래</p><p class="bt-who">2권<span>외 1권도 2권</span></p></li>
+                    <li class="yr-m"><span class="mo">6월</span><span class="cv v6"><b>홍학의 자리</b></span><p class="dc-t">홍학의 자리</p><p class="bt-who">3권</p></li>
+                    <li class="yr-m"><span class="mo">7월</span><span class="cv v5"><b>도둑맞은 집중력</b></span><p class="dc-t">도둑맞은 집중력</p><p class="bt-who">3권</p></li>
+                    <li class="yr-m"><span class="mo">8월</span><span class="cv v1"><b>모순</b></span><p class="dc-t">모순</p><p class="bt-who">3권</p></li>
+                    <li class="yr-m"><span class="mo">9월</span><span class="cv v6"><b>혼모노</b></span><p class="dc-t">혼모노</p><p class="bt-who">3권</p></li>
+                    <li class="yr-m"><span class="mo">10월</span><span class="cv v3"><b>소년이 온다</b></span><p class="dc-t">소년이 온다</p><p class="bt-who">2권</p></li>
+                    <li class="yr-m"><span class="mo">11월</span><span class="cv v4"><b>맡겨진 소녀</b></span><p class="dc-t">맡겨진 소녀</p><p class="bt-who">4권</p></li>
+                    <li class="yr-m"><span class="mo">12월</span><span class="cv v6"><b>작별하지 않는다</b></span><p class="dc-t">작별하지 않는다</p><p class="bt-who">3권</p></li>
+                  </ol>
+                </section>
+
+                <div class="yr-cols">
+                  <section class="block" aria-labelledby="ca-h">
+                    <div class="yr-sec-h"><h2 class="t-heading" id="ca-h">많이 읽은 작가</h2><p>그 작가 책을 고른 권수</p></div>
+                    <ol class="yr-au">
+                      <li><span class="r">1</span><span><b>한강</b><span class="bt-names">소년이 온다 · 작별하지 않는다 · 흰</span></span><span class="n">9권 · 3종</span></li>
+                      <li><span class="r">2</span><span><b>클레어 키건</b><span class="bt-names">이처럼 사소한 것들 · 맡겨진 소녀</span></span><span class="n">8권 · 2종</span></li>
+                      <li><span class="r">3</span><span><b>김호연</b><span class="bt-names">불편한 편의점 2 · 나의 돈키호테</span></span><span class="n">5권 · 2종</span></li>
+                      <li><span class="r">4</span><span><b>김연수</b><span class="bt-names">이토록 평범한 미래 · 너무나 많은 여름이</span></span><span class="n">4권 · 2종</span></li>
+                      <li><span class="r">5</span><span><b>양귀자</b><span class="bt-names">모순</span></span><span class="n">3권 · 1종</span></li>
+                    </ol>
+                  </section>
+                  <aside class="yr-me" data-doan-id="c-me">
+                    <h3>나의 2026<small>나에게만 보여요</small></h3>
+                    <p><b>14권</b>을 고르고 일지 <b>12편</b>을 썼어요. 달마다 1위 책 중 <b>4권</b>을 같이 읽었어요.</p>
+                    <p>가장 많이 고른 작가는 <b>한강</b>(2권).</p>
+                    <div class="row-gap"><a class="btn btn-sm" href="#">내 기록 보기</a></div>
+                  </aside>
+                </div>
+                <p class="yr-foot">취소 안 된 구매 요청 기준이에요. 회차는 읽는 달로 나눠요. 시트에서 옮긴 기록은 제목으로 같은 책을 묶었어요.</p>
+              </main>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- C 모바일 -->
+      <div class="fw">
+        <p class="cap">C · 모바일 390 · 동아리 베스트 아래 <span>· 하단 탭은 그대로, B처럼 구매 요청 탭에 불 · 결산 기간엔 내 기록 맨 위 줄로도 들어와요 · 한 장으로 캡처하기 좋게 세로로 · 달마다 1위는 3칸씩 4줄 (7–12월도 그대로 그려요)</span></p>
+        <div class="frame mob app-frame" data-doan-frame="c-mobile" data-doan-title="C 2026 결산 · 모바일" data-doan-implements="src/app/(app)/best/[year]/page.tsx">
+          <div class="shell">
+            <div class="maincol">
+              <header class="appbar"><a class="logo" href="#">시끌북적</a><div class="appbar-right"><span class="mono" aria-hidden="true">서</span></div></header>
+              <main>
+                <a class="dc-back" href="#" style="margin-bottom:-16px"><svg class="ic"><use href="#i-chevL"/></svg>동아리 베스트</a>
+                <header class="yr-hero">
+                  <p class="yr-kick">시끌북적 2026 결산</p>
+                  <h1>올해 우리는 291권을 함께 읽었어요</h1>
+                  <p>12번의 회차 · 19명이 함께했어요</p>
+                  <div class="yr-nums">
+                    <div class="yr-num"><b>291<small>권</small></b><span>고른 책</span></div>
+                    <div class="yr-num"><b>207<small>종</small></b><span>서로 다른 책</span></div>
+                    <div class="yr-num"><b>214<small>편</small></b><span>쓴 일지</span></div>
+                    <div class="yr-num"><b>19<small>명</small></b><span>함께한 멤버</span></div>
+                  </div>
+                </header>
+                <section class="block" aria-labelledby="cym-h">
+                  <div class="yr-sec-h"><h2 class="t-heading" id="cym-h">2026의 책</h2></div>
+                  <div class="yr-book">
+                    <span class="cv v4"><b>이처럼 사소한 것들</b></span>
+                    <span class="yr-label">2026 · 1위</span>
+                    <h3>이처럼 사소한 것들</h3>
+                    <p class="dc-a">클레어 키건 · 다산책방</p>
+                    <p class="bt-who"><svg class="ic"><use href="#i-users"/></svg>6권 골랐어요<span>· 일지 6</span></p>
+                    <p class="bt-quote">“짧은 소설인데 다 읽고 한참 앉아 있었다.”<cite>박지우 · 3월 일지</cite></p>
+                    <div class="row-gap"><a class="btn btn-sm" href="#">2026년 순위 20권 보기</a></div>
+                  </div>
+                </section>
+                <section class="block" aria-labelledby="cmm-h">
+                  <div class="yr-sec-h"><h2 class="t-heading" id="cmm-h">달마다 1위</h2></div>
+                  <ol class="yr-months">
+                    <li class="yr-m"><span class="mo">1월</span><span class="cv v2"><b>불편한 편의점 2</b></span><p class="dc-t">불편한 편의점 2</p><p class="bt-who">4권</p></li>
+                    <li class="yr-m"><span class="mo">2월</span><span class="cv v1"><b>물고기는 존재하지 않는다</b></span><p class="dc-t">물고기는 존재하지 않는다</p><p class="bt-who">3권</p></li>
+                    <li class="yr-m"><span class="mo">3월</span><span class="cv v4"><b>이처럼 사소한 것들</b></span><p class="dc-t">이처럼 사소한 것들</p><p class="bt-who">5권</p></li>
+                    <li class="yr-m"><span class="mo">4월</span><span class="cv v2"><b>아주 희미한 빛으로도</b></span><p class="dc-t">아주 희미한 빛으로도</p><p class="bt-who">3권</p></li>
+                    <li class="yr-m"><span class="mo">5월</span><span class="cv v3"><b>이토록 평범한 미래</b></span><p class="dc-t">이토록 평범한 미래</p><p class="bt-who">2권<span>외 1권도 2권</span></p></li>
+                    <li class="yr-m"><span class="mo">6월</span><span class="cv v6"><b>홍학의 자리</b></span><p class="dc-t">홍학의 자리</p><p class="bt-who">3권</p></li>
+                  </ol>
+                  <p class="fold-ph">7–12월 (같은 모양으로 두 줄 더)</p>
+                </section>
+                <aside class="yr-me">
+                  <h3>나의 2026<small>나에게만 보여요</small></h3>
+                  <p><b>14권</b>을 고르고 일지 <b>12편</b>을 썼어요. 달마다 1위 책 중 <b>4권</b>을 같이 읽었어요.</p>
+                </aside>
+              </main>
+            </div>
+            <nav class="tabs" aria-label="하단 메뉴"><a href="#">홈</a><a href="#" aria-current="page">구매 요청</a><a href="#">일지</a><a href="#">내 기록</a></nav>
+          </div>
+        </div>
+      </div>
+
+      <!-- C 들어가는 길 · 정한 구조 -->
+      <div class="fw">
+        <p class="cap">C 들어가는 길 · A·B를 모두 만들 때 <span>· 결산은 동아리 베스트(B)의 하위 페이지. 메뉴는 ‘동아리 베스트’ 하나, 홈은 그대로 · 빼기로 한 것: B 홈 띠, 홈 버튼, 결산 전용 목차 메뉴</span></p>
+        <div class="frame spec" data-doan-frame="c-way-map" data-doan-title="C 들어가는 길 · 정한 구조">
+          <h3>뭐 읽지? → 동아리 베스트 → 2026 결산</h3>
+          <p>결산 주소도 <code>/best/2026</code>이라 동아리 베스트(<code>/best</code>) 아래에 둬요. <b>홈은 그대로</b>이고, 결산을 알리는 건 공지 창 한 번이에요. A는 요청하는 자리라 결산을 넣지 않아요.</p>
+          <div class="pipe three">
+            <div><b>뭐 읽지? · 우리 동아리 (A)</b>요청하는 자리. 탭 머리 [동아리 베스트에서 모두 보기]<br><span class="pipe-tag">구매 요청 → 뭐 읽지?</span></div>
+            <div><b>동아리 베스트 (B)</b><code>/best</code> · 목차 메뉴 하나 (모바일 하단 탭엔 없음)<br>12/1–1/31 머리 오른쪽에 [2026 결산 보기]<br><span class="pipe-tag new">결산 나온 뒤 목차 NEW 2주</span></div>
+            <div><b>2026 결산 (C)</b><code>/best/2026</code> · 머리 [‹ 동아리 베스트]<br>2월부터는 B 머리의 ‘지난 결산’ 링크에서<br><span class="pipe-tag new">해마다 쌓여요</span></div>
+          </div>
+          <table class="tbl way">
+            <thead><tr><th>입구</th><th>어디에</th><th>언제</th><th>어디로</th></tr></thead>
+            <tbody>
+              <tr><td>① 공지 창</td><td>홈에 처음 들어올 때 (홈 화면은 그대로)</td><td>소식 날짜(배포일)부터 한 번 · 안 보면 30일 동안 떠요</td><td>[결산 보기] → C</td></tr>
+              <tr><td>② B 머리 버튼</td><td>동아리 베스트 머리 오른쪽 (목차 · 뭐 읽지?에서 들어옴)</td><td>12/1–1/31 · 2월부터 ‘지난 결산’ 링크</td><td>C</td></tr>
+              <tr><td>③ 내 기록 줄</td><td>내 기록 맨 위 (벌점 줄 위)</td><td>12/1–1/31</td><td>C · 폰에서 다시 찾는 길 (Q5)</td></tr>
+              <tr><td>홈</td><td>—</td><td>—</td><td>바뀌는 것 없음</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- C 들어가는 길 ① 공지 창 -->
+      <div class="fw">
+        <p class="cap">C 들어가는 길 ① 공지 · 새 기능 안내 창 <span>· 홈 화면은 그대로, 소식이 나간 뒤 홈에 처음 들어올 때 한 번 떠요 (지금 <code>whats-new.ts</code> 규칙: 30일 동안 창). 소식의 NEW는 목차 ‘동아리 베스트’에 2주(<code>marks: ["/best"]</code>) · 창 틀·머리·[확인]은 지금 코드 그대로이고 새로 생기는 건 소식 묶음 하나(항목 셋, 우리 동아리 탭은 yes24가 켜져 있을 때만)</span></p>
+        <div class="frame desk app-frame" data-doan-frame="c-way-notice" data-doan-title="C 들어가는 길 ① 공지 창" data-doan-implements="src/lib/whats-new.ts">
+          <div class="shell">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#" aria-current="page">홈</a><a class="nav" href="#">구매 요청</a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#">동아리 베스트<small>NEW</small></a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                </nav>
+                <div class="who"><b>이서연</b>멤버</div>
+              </div>
+            </aside>
+            <div class="maincol">
+              <main>
+                <div class="page-head home-head">
+                  <div>
+                    <h1 class="t-title">12월 8일 화요일</h1>
+                    <p class="page-sub">서연님, 오늘은 할 일이 없어요. 12월 책은 1권 요청해 두었어요.</p>
+                  </div>
+                </div>
+                <p class="fold-ph" style="height:520px">홈 그대로 — 12월 일정 · 회차별 내 상태 · 1월 회차 구매 요청 표 (바뀌는 것 없음)</p>
+              </main>
+            </div>
+          </div>
+          <div class="scrim">
+            <dialog class="dlg static wn" open aria-labelledby="cw-t" data-doan-id="c-way-dialog">
+              <div class="dlg-body">
+                <header>
+                  <p class="wn-eb">새 기능 · 12월 8일</p>
+                  <h2 id="cw-t">시끌북적에 새로 생겼어요</h2>
+                </header>
+                <ol class="wn-list">
+                  <li class="nw" style="box-shadow:none">
+                    <span class="n">01</span>
+                    <div>
+                      <h3>2026 시끌북적 결산</h3>
+                      <p>올해 우리가 함께 고른 책을 한 장에 모았어요. 올해의 책, 달마다 가장 많이 고른 책, 나의 2026까지. 1월 말까지 동아리 베스트 맨 위에 걸어 둬요.</p>
+                      <a class="link wn-go" href="#">결산 보기<svg class="ic"><use href="#i-arrowR"/></svg></a>
+                    </div>
+                  </li>
+                  <li class="nw" style="box-shadow:none">
+                    <span class="n">02</span>
+                    <div>
+                      <h3>동아리 베스트</h3>
+                      <p>동아리가 그동안 고른 책을 많이 고른 순서로 모았어요. 누가 어느 회차에 골랐는지, 일지 한 줄까지 볼 수 있어요.</p>
+                      <a class="link wn-go" href="#">동아리 베스트 보기<svg class="ic"><use href="#i-arrowR"/></svg></a>
+                    </div>
+                  </li>
+                  <li class="nw" style="box-shadow:none">
+                    <span class="n">03</span>
+                    <div>
+                      <h3>뭐 읽지? 우리 동아리 탭</h3>
+                      <p>멤버들이 많이 고른 책을 뭐 읽지?에서 바로 요청해요. 지난 회차에 내가 산 책은 따로 알려 줘요.</p>
+                      <a class="link wn-go" href="#">우리 동아리 탭 열기<svg class="ic"><use href="#i-arrowR"/></svg></a>
+                    </div>
+                  </li>
+                </ol>
+                <div class="wn-foot">
+                  <span class="hint">이 안내는 한 번만 보여요</span>
+                  <button class="btn btn-primary" type="button">확인</button>
+                </div>
+              </div>
+            </dialog>
+          </div>
+        </div>
+      </div>
+
+      <!-- C 들어가는 길 ② 동아리 베스트 머리 -->
+      <div class="fw">
+        <p class="cap">C 들어가는 길 ② 동아리 베스트 머리 · 12/1–1/31 <span>· 공지 창을 닫은 뒤 다시 찾는 길. 결산 기간에만 머리 오른쪽에 버튼(분홍), 아래는 B 그대로</span></p>
+        <div class="frame desk app-frame short" data-doan-frame="c-way-best" data-doan-title="C 들어가는 길 ② 동아리 베스트 머리 · 결산 기간" data-doan-implements="src/app/(app)/best/page.tsx">
+          <div class="shell">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#">홈</a><a class="nav" href="#">구매 요청</a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#" aria-current="page">동아리 베스트<small>NEW</small></a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                </nav>
+                <div class="who"><b>이서연</b>멤버</div>
+              </div>
+            </aside>
+            <div class="maincol">
+              <main>
+                <div class="page-head">
+                  <div>
+                    <h1 class="t-title">동아리 베스트</h1>
+                    <p class="page-sub">시끌북적이 그동안 고른 책을 모아, 많이 고른 순서로 보여 줘요. 지금 요청 받는 회차까지 세요.</p>
+                  </div>
+                  <a class="btn btn-primary nw" href="#" data-doan-id="c-way-best-btn">2026 결산 보기<svg class="ic"><use href="#i-chevR"/></svg></a>
+                </div>
+                <p class="fold-ph" style="height:240px">책·작가 · 기간 칩 · 숫자 4개 · 1–3위 · 4–20위 (B 그대로)</p>
+              </main>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="fw">
+        <p class="cap">C 들어가는 길 ② 동아리 베스트 머리 · 모바일 <span>· 버튼은 부제 아래 한 줄 · 뭐 읽지?에서 들어와 구매 요청 탭에 불</span></p>
+        <div class="frame mob app-frame" data-doan-frame="c-way-best-mobile" data-doan-title="C 들어가는 길 ② 동아리 베스트 머리 · 모바일" data-doan-implements="src/app/(app)/best/page.tsx">
+          <div class="shell">
+            <div class="maincol">
+              <header class="appbar"><a class="logo" href="#">시끌북적</a><div class="appbar-right"><span class="mono" aria-hidden="true">서</span></div></header>
+              <main>
+                <div class="page-head">
+                  <div>
+                    <a class="dc-back" href="#"><svg class="ic"><use href="#i-chevL"/></svg>뭐 읽지?</a>
+                    <h1 class="t-title">동아리 베스트</h1>
+                    <p class="page-sub">시끌북적이 그동안 고른 책을 모아, 많이 고른 순서로 보여 줘요. 지금 요청 받는 회차까지 세요.</p>
+                  </div>
+                  <a class="btn btn-primary nw" href="#" style="width:100%">2026 결산 보기<svg class="ic"><use href="#i-chevR"/></svg></a>
+                </div>
+                <p class="fold-ph" style="height:420px">책·작가 · 기간 칩 · 숫자 4개 · 1–3위 · 4–20위 (B 그대로)</p>
+              </main>
+            </div>
+            <nav class="tabs" aria-label="하단 메뉴"><a href="#">홈</a><a href="#" aria-current="page">구매 요청</a><a href="#">일지</a><a href="#">내 기록</a></nav>
+          </div>
+        </div>
+      </div>
+
+      <!-- C 들어가는 길 ② 2월부터 -->
+      <div class="fw">
+        <p class="cap">C 들어가는 길 ② 2월부터 · 지난 결산 <span>· 버튼이 작은 링크로. 내년 12월엔 다시 [2027 결산 보기] 버튼, 그다음 2월부터는 “지난 결산 2027 · 2026”</span></p>
+        <div class="frame desk app-frame short" data-doan-frame="c-way-archive" data-doan-title="C 들어가는 길 ② 2월부터 · 지난 결산" data-doan-implements="src/app/(app)/best/page.tsx">
+          <div class="shell">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#">홈</a><a class="nav" href="#">구매 요청</a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#" aria-current="page">동아리 베스트</a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                </nav>
+                <div class="who"><b>이서연</b>멤버</div>
+              </div>
+            </aside>
+            <div class="maincol">
+              <main>
+                <div class="page-head">
+                  <div>
+                    <h1 class="t-title">동아리 베스트</h1>
+                    <p class="page-sub">시끌북적이 그동안 고른 책을 모아, 많이 고른 순서로 보여 줘요. 지금 요청 받는 회차까지 세요.</p>
+                  </div>
+                  <p class="bt-arch nw" data-doan-id="c-way-archive-link">지난 결산<a class="link" href="#">2026</a></p>
+                </div>
+                <p class="fold-ph" style="height:240px">책·작가 · 기간 칩 · 숫자 4개 · 1–3위 · 4–20위 (B 그대로)</p>
+              </main>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- C 들어가는 길 ③ 내 기록 줄 -->
+      <div class="fw">
+        <div class="frame mob app-frame" data-doan-frame="c-way-me" data-doan-title="C 들어가는 길 ③ 내 기록 맨 위 (모바일)" data-doan-implements="src/app/(app)/me/page.tsx">
+          <div class="shell">
+            <div class="maincol">
+              <header class="appbar"><a class="logo" href="#">시끌북적</a><div class="appbar-right"><span class="mono" aria-hidden="true">서</span></div></header>
+              <main>
+                <div class="page-head">
+                  <div>
+                    <h1 class="t-title">내 기록</h1>
+                    <p class="page-sub">회차별 요청·일지·잔액. 회차 이름은 읽는 달 기준이에요.</p>
+                  </div>
+                </div>
+                <a class="yr-strip nw" href="#" data-doan-id="c-way-strip">
+                  <span class="lbl">2026 결산</span>
+                  <span class="msg">올해 우리는 291권 · 나는 14권</span>
+                  <span class="go">보기<svg class="ic"><use href="#i-chevR"/></svg></span>
+                </a>
+                <a class="pen-strip" href="#" style="margin-top:-20px">
+                  <span class="lbl">내 벌점</span>
+                  <span class="pips" role="img" aria-label="3점 중 0점"><span></span><span></span><span></span></span>
+                  <span class="score">0<small> / 3점</small></span>
+                  <span class="pen-msg">벌점이 없어요</span>
+                  <span class="link go">내역 보기</span>
+                </a>
+                <p class="fold-ph" style="height:260px">회차별 기록 (그대로)</p>
+              </main>
+            </div>
+            <nav class="tabs" aria-label="하단 메뉴"><a href="#">홈</a><a href="#">구매 요청</a><a href="#">일지</a><a href="#" aria-current="page">내 기록</a></nav>
+          </div>
+        </div>
+        <p class="cap">C 들어가는 길 ③ 내 기록 맨 위 줄 · 12/1–1/31 <span>· 하단 탭에 동아리 베스트가 없어서, 폰에서 공지 창을 닫은 사람이 다시 찾는 길 (Q5). 벌점 줄과 같은 자리 · 2월엔 사라져요 · 데스크톱 내 기록에도 같은 줄 · 보기 전용은 “나는 N권” 없이</span></p>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════ 공통 · 집계 기준 · 구현 ═══════════ -->
+  <section class="grp" data-doan-id="g-common">
+    <div class="grp-top">
+      <span class="no">·</span>
+      <div><h2>집계 기준 · 구현 방법</h2><p class="route">A·B·C 모두 같은 함수 하나 (<code>src/lib/club-best.ts</code>)</p></div>
+      <div class="notes">
+        <div><b>DB는 그대로</b>읽기만 해요. 요청·일지는 이미 멤버 모두에게 공개(RLS <code>requests_select</code>, <code>journals_select</code>)라 새 권한도, 새 테이블도 필요 없어요.</div>
+        <div><b>데이터 크기</b>한 해 300줄 안팎, 전체도 1천 줄 아래. 화면을 열 때마다 계산해도 충분해요. 몇 년 쌓여 느려지면 그때 SQL 함수로 옮겨요.</div>
+      </div>
+    </div>
+    <div class="frames">
+
+      <div class="fw">
+        <p class="cap">집계 기준 · 상태 <span>· A·B·C 공통. 문구는 예시</span></p>
+        <div class="frame spec" data-doan-frame="rules" data-doan-title="집계 기준 · 상태" data-doan-implements="src/lib/club-best.ts">
+          <h3>무엇을 어떻게 세나</h3>
+          <table class="tbl">
+            <tbody>
+              <tr><td>세는 요청</td><td><code>cancelled_at is null</code> · 회차 상태는 보지 않아요</td><td><b>지금 요청 받는 회차도 넣어요</b>(요청 수정이 잦지 않아서). 시트에서 옮긴 요청도 같이</td></tr>
+              <tr><td>점수</td><td>권수 (취소 안 된 요청 수)</td><td>같은 사람이 다른 회차에 같은 책을 또 고르면 2권. 고른 사람 수는 권수와 다를 때만 곁에(“7권 · 6명”)</td></tr>
+              <tr><td>같은 책</td><td>① <code>isbn</code> ② 그 요청에 이어진 일지의 <code>legacy_isbn</code> ③ 제목 — 셋 중 하나라도 같으면 이어서 한 책</td><td>제목은 띄어쓰기·기호·괄호 부제(“(리커버)” 등)를 빼고 비교. “불편한 편의점”과 “불편한 편의점 2”는 다른 책. 같은 키 안에서 표지·작가는 ISBN 있는 줄 것을 써요</td></tr>
+              <tr><td>동점</td><td>권수 → 일지 수</td><td>둘 다 같으면 <b>공동 순위</b>(9 · 9 · 11). 보여 주는 순서만 마지막으로 산 회차가 최근인 책부터
+                <div class="demo" style="grid-auto-flow:column;justify-content:start"><span class="dc-rank" style="position:static">9</span><span class="dc-rank" style="position:static">9</span><span class="dc-rank" style="position:static">11</span></div></td></tr>
+              <tr><td>순위에 넣는 책</td><td>2권 이상 · 20위까지</td><td>한 번만 고른 책은 빼요. 공동 순위가 20위에 걸치면 그 순위까지 다 보여요</td></tr>
+              <tr><td>기간</td><td>전체 · 올해 · 지난해 · 최근 3회차</td><td>회차의 <code>month</code>(읽는 달) 기준. 주소에 <code>?period=2026</code>. 기록이 없는 해는 칩을 숨겨요</td></tr>
+              <tr><td>순위 변동 (B)</td><td>지난 회차를 빼고 다시 센 순위와 비교</td><td>▲2 · ▼1 · – · NEW(지난번엔 순위 밖). 마지막 회차가 기간에 들 때만(전체 · 올해 · 최근 3회차). 비교할 게 없으면 칸을 숨겨요</td></tr>
+              <tr><td>표지·가격</td><td><code>books</code> 캐시 (<code>yes24ByIsbns</code> · <code>yes24CoversWithin</code>)</td><td>모두의 일지와 같은 방식. ISBN이 없거나 yes24에 없으면 표지 없음 칸. A는 [제목으로 찾기](→ <code>?q=데미안</code>)
+                <div class="demo"><span class="dc-st">yes24에서 못 찾았어요</span><a class="btn btn-sm" href="#"><svg class="ic"><use href="#i-search"/></svg>제목으로 찾기</a></div></td></tr>
+              <tr><td>내가 산 책 (A)</td><td>지난 회차에 내가 산 같은 책</td><td>요청 버튼 대신 표시. 이번 회차 요청은 지금처럼 “이미 요청했어요”
+                <div class="demo"><div class="dc-mine" style="gap:12px"><span class="mark ok">내가 샀어요 · 25년 11월</span><a class="link" href="#">내 기록</a></div></div></td></tr>
+              <tr><td>기록이 적을 때</td><td>2권 이상 고른 책이 3권 미만 (예: ‘최근 3회차’)</td><td>순위 대신 최근에 고른 책을 보여요
+                <div class="demo wide"><div class="empty" style="width:100%"><strong>아직 순위를 매길 만큼 겹친 책이 없어요</strong><p>이 기간에 2권 이상 고른 책이 2권이에요. 아래는 최근에 고른 책이에요.</p></div></div></td></tr>
+              <tr><td>기록이 없을 때</td><td>이 기간에 고른 책이 없음</td><td>
+                <div class="demo wide"><div class="empty" style="width:100%"><strong>이 기간에 고른 책이 없어요</strong><p>다른 기간을 골라 보세요.</p></div></div></td></tr>
+              <tr><td>보기 전용</td><td><code>role = viewer</code></td><td>순위는 똑같이 보이고 요청 버튼만 잠겨요(지금 뭐 읽지?와 같음). C의 ‘나의 2026’과 내 기록 줄의 “나는 N권”은 숨겨요</td></tr>
+              <tr><td>나간 멤버</td><td><code>members.status = 'left'</code></td><td>셈에는 넣어요(동아리가 산 책이니까). 이름은 ‘지난 멤버’, 여럿이면 이름 줄 맨 뒤에 ‘지난 멤버 N명’ 하나로</td></tr>
+              <tr><td>작가 순위 (B·C)</td><td>요청의 <code>author</code></td><td>“한강 (지은이)”·“한강 저”·“김난도 외 저” 같은 꼬리는 떼고 첫 작가만. 그 작가 책을 고른 권수 · 책 수(종). 2권 이상만</td></tr>
+              <tr><td>사람 순위</td><td>만들지 않아요</td><td>한도가 같아 “많이 산 사람”은 의미가 없고 비교 압박이 돼요. 개인 숫자는 C ‘나의 2026’처럼 본인에게만</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="fw">
+        <p class="cap">구현 · 12/8 <span>· 실제 파일·함수. 단위 테스트 <code>tests/unit/club-best.test.ts</code> (동점·옛 기록·기간·결산·나간 멤버)</span></p>
+        <div class="frame spec" data-doan-frame="impl" data-doan-title="구현 방법" data-doan-implements="src/lib/club-best.ts">
+          <h3>읽기 → 묶기 → 표지 → 화면</h3>
+          <p><b>새 마이그레이션 없이</b> 만들었어요. 요청·일지·멤버를 읽어 순수 함수에서 묶고, 표지·가격은 모두의 일지·뭐 읽지?가 쓰는 캐시를 그대로 써요.</p>
+          <div class="pipe">
+            <div><b>1 · 읽기</b><code>clubBestData()</code> in <code>src/lib/data.ts</code><br>취소 안 된 요청 · 일지(<code>legacy_isbn</code>) · 멤버(이름·나감) · 회차. 1천 줄씩 끝까지 (<code>max_rows</code>)</div>
+            <div><b>2 · 묶기</b><code>groupBooks()</code> → <code>rankWithChanges()</code> · <code>rankAuthors()</code> · <code>yearRecap()</code> · <code>myYear()</code> in <code>src/lib/club-best.ts</code><br>DB·네트워크 없음</div>
+            <div><b>3 · 표지·가격</b>B·C: <code>yes24CoversWithin</code> (못 받은 표지는 <code>after()</code>) · A: <code>yes24ByIsbns</code> (가격 1시간)</div>
+            <div><b>4 · 화면</b>A: 뭐 읽지? <code>TABS</code>에 <code>club</code> · B: <code>/best</code> · C: <code>/best/[year]</code><br><code>cardState</code>에 <code>mine_before</code></div>
+          </div>
+
+          <h3 class="sub">바꾸는 파일</h3>
+          <table class="tbl">
+            <tbody>
+              <tr><td>공통</td><td><code>src/lib/club-best.ts</code> (새) · <code>src/lib/data.ts</code> · <code>tests/unit/club-best.test.ts</code> (새)</td><td>같은 책 잇기(ISBN·옛 일지 ISBN·제목), 동점·공동 순위·기간·변동·작가 이름 다듬기·결산. 시트 이관 데이터(ISBN 없음, 제목 표기 차이)를 테스트 케이스로</td></tr>
+              <tr><td>A</td><td><code>requests/discover/page.tsx</code> · <code>lib/books/yes24-book.ts</code></td><td><code>TABS</code>에 <code>{ kind: "club" }</code>, 이 탭이면 분야 칩 대신 기간 칩, 데이터는 yes24 목록 대신 <code>rankBooks</code> + 캐시. 카드에 “N권 · 일지 N” 줄. <code>cardState</code>에 <code>mine_before</code>. 카드 아래쪽은 <code>CardActs</code>로 추천 목록과 같이 써요</td></tr>
+              <tr><td>B</td><td><code>app/(app)/best/page.tsx</code> (새) · <code>components/app-shell.tsx</code> · <code>requests/discover/page.tsx</code></td><td>시상대·줄 목록·펼침(<code>&lt;details&gt;</code>로 JS 없이)·작가 탭. <code>MEMBER_NAV</code>에 ‘동아리 베스트’(<code>noTab</code>, 벌점처럼). A 탭 머리에 [동아리 베스트에서 모두 보기]. 홈은 그대로</td></tr>
+              <tr><td>C</td><td><code>app/(app)/best/[year]/page.tsx</code> (새) · <code>best/page.tsx</code> · <code>me/page.tsx</code> · <code>lib/whats-new.ts</code></td><td><code>yearRecap()</code> · <code>myYear()</code>: 숫자 4개·2026의 책·달마다 1위·작가·나의 2026. <code>NEWS</code>에 12/8 묶음 하나(항목 셋, <code>marks: ["/best", "/requests/discover"]</code>) → 홈 확인창 + 목차 2주 NEW. B 머리 버튼·내 기록 줄은 <code>recapSeason()</code>(12/1–1/31), 2월부터 B 머리 ‘지난 결산’</td></tr>
+              <tr><td>나중에</td><td>SQL 함수 <code>club_book_ranking(from, to)</code></td><td>줄이 수천을 넘으면 묶기를 DB로 옮겨요. 화면은 그대로 <code>RankedBook[]</code>을 받으니 바꿀 게 없어요</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+</div>
+</body>
+</html>
