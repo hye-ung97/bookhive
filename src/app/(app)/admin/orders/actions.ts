@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { yes24Enabled } from "@/lib/books/yes24";
 import { yes24ByIsbns } from "@/lib/books/yes24-cache";
+import { clubDataChanged } from "@/lib/club-cache";
 import { toUserMessage } from "@/lib/errors";
 import { roundKey } from "@/lib/format";
 import { deliveryThreadText, ORDER_THREAD_BUTTON, orderThreadText, slackEscape } from "@/lib/notice-text";
@@ -173,6 +174,7 @@ export async function cancelBundleItem(requestId: string): Promise<ActionState> 
   const supabase = await createClient();
   const { error } = await supabase.rpc("cancel_bundle_item", { p_request_id: requestId, p_reason: "품절" });
   if (error) return { ok: false, message: toUserMessage(error) };
+  clubDataChanged(); // 취소한 요청은 동아리 베스트·뭐 읽지? 수에서 빠진다
   return done("품절로 취소했어요 · 금액은 멤버 잔액으로 돌아갔어요. 결제액이 바뀌었으면 영수증을 확인해 주세요");
 }
 

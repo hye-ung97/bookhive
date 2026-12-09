@@ -6,6 +6,7 @@ import { requireMe } from "@/lib/auth";
 import { yes24Item } from "@/lib/books/yes24";
 import { BUYABLE_STATUS, shortAuthor, yes24ProductUrl } from "@/lib/books/yes24-book";
 import { saveYes24Book } from "@/lib/books/yes24-cache";
+import { clubDataChanged } from "@/lib/club-cache";
 import { toUserMessage } from "@/lib/errors";
 import { won } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -65,6 +66,7 @@ export async function requestYes24Book(input: { itemId: number; cycleId: string;
   if (error) return { ok: false, message: toUserMessage(error) };
   const created = data as { id: string; remaining: number; duplicate?: boolean };
   if (!created.duplicate) after(() => notifyNewRequest(created.id)); // 총무 DM은 응답을 보낸 뒤에
+  clubDataChanged();
   revalidatePath("/", "layout");
   return { ok: true, title: book.title, remaining: created.remaining };
 }

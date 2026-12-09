@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
+import { clubDataChanged } from "@/lib/club-cache";
 import { toUserMessage } from "@/lib/errors";
 import { getSlackUser, lookupUserByEmail, slackConfig, type SlackUserCheck } from "@/lib/slack";
 import { parseSlackId, slackIdError } from "@/lib/slack-id";
@@ -62,6 +63,7 @@ export async function saveMember(_prev: ActionState, formData: FormData): Promis
     p_cycle_ids: formData.getAll("cycleIds").map(String),
   });
   if (error) return { ok: false, message: toUserMessage(error) };
+  clubDataChanged(); // 동아리 베스트에 보이는 이름
   revalidatePath("/", "layout");
   if (id) return { ok: true, message: "멤버 정보를 저장했어요" };
 
@@ -141,6 +143,7 @@ export async function setMemberStatus(_prev: ActionState, formData: FormData): P
   const status = text(formData, "status") === "left" ? "left" : "active";
   const { error } = await supabase.rpc("admin_set_member_status", { p_id: text(formData, "id"), p_status: status });
   if (error) return { ok: false, message: toUserMessage(error) };
+  clubDataChanged(); // 나간 멤버는 동아리 베스트에서 '지난 멤버'
   revalidatePath("/", "layout");
   return { ok: true, message: status === "left" ? "탈퇴 처리했어요 · 지난 기록은 그대로 남아요" : "다시 활동 멤버로 바꿨어요" };
 }

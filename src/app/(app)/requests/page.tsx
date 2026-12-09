@@ -45,11 +45,16 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   const me = await requireMe();
   const sp = await searchParams;
   const today = kstToday();
-  const [cycles, budgets, photoCycles] = await Promise.all([listCycles(), myBudgets(me.id), myPhotoCycles(me.id)]);
+  // 고치는 요청(?edit)도 회차를 기다릴 일이 없어 같이 받는다
+  const [cycles, budgets, photoCycles, editRow] = await Promise.all([
+    listCycles(),
+    myBudgets(me.id),
+    myPhotoCycles(me.id),
+    sp.edit ? getMyRequest(sp.edit, me.id) : Promise.resolve(null),
+  ]);
   const open = openCycles(cycles);
   const reading = readingCycle(cycles);
 
-  const editRow = sp.edit ? await getMyRequest(sp.edit, me.id) : null;
   const editing: Editing | null =
     editRow && editRow.status === "requested" && open.some((c) => c.id === editRow.cycle_id) && editRow.url
       ? { id: editRow.id, cycleId: editRow.cycle_id, title: editRow.title, price: editRow.price, url: editRow.url, store: editRow.store as Store }

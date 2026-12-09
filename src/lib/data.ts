@@ -1,9 +1,13 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
+import { cache } from "react";
 import { STORE_NAME, type Store } from "./books/parse-store-url";
 import { clubIndex, groupBooks, type BestData, type ClubMark } from "./club-best";
+import { CLUB_TAG } from "./club-cache";
 import { roundKey } from "./format";
 import type { PenaltyRow } from "./penalties";
 import { withThumbs, type ReceiptView } from "./receipts";
+import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 import type { Budget, Cycle, RequestRow } from "./types";
 
@@ -11,13 +15,13 @@ const CYCLE_COLUMNS = "id, month, status, budget_per_person, budget_note, reques
 const REQUEST_COLUMNS =
   "id, cycle_id, member_id, member_name, title, author, isbn, price, store, url, verified, looked_up_price, bundle_id, purchase_store, expected_arrival, status, created_at";
 
-/** 최신 회차가 앞 */
-export async function listCycles(): Promise<Cycle[]> {
+/** 최신 회차가 앞. 한 요청 안에서는 한 번만 읽는다 (화면과 그 안의 함수가 같이 불러도) */
+export const listCycles = cache(async (): Promise<Cycle[]> => {
   const supabase = await createClient();
   const { data, error } = await supabase.from("cycles").select(CYCLE_COLUMNS).order("month", { ascending: false });
   if (error) throw error;
   return data as Cycle[];
-}
+});
 
 export const findByKey = (cycles: Cycle[], key: string | undefined) =>
   key ? cycles.find((c) => roundKey(c.month) === key) : undefined;
@@ -228,44 +232,60 @@ async function readAll<T>(page: (from: number, to: number) => PromiseLike<{ data
   }
 }
 
-/**
- * 동아리 베스트에 쓰는 기록 전부: 취소 안 된 요청(지금 요청 받는 회차 포함)·일지·멤버.
- * 요청·일지·멤버 이름은 RLS로 멤버 모두에게 공개라 새 권한 없이 읽는다 (일지 본문은 한 줄로 보여 줄 것만 journalBodies로)
- */
-export async function clubBestData(): Promise<{ cycles: Cycle[]; data: BestData }> {
-  const supabase = await createClient();
-  const [cycles, { data: members, error }, requests, journals] = await Promise.all([
-    listCycles(),
-    supabase.from("members").select("id, name, status"),
+type Db = Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>;
+
+/** 동아리 베스트 기록 읽기: 취소 안 된 요청(지금 요청 받는 회차 포함)·일지·멤버. 회차 달은 바뀌지 않아 id → 달만 쓴다 */
+async function readClubBest(db: Db): Promise<BestData> {
+  const [{ data: cycles, error: cycleError }, { data: members, error }, requests, journals] = await Promise.all([
+    db.from("cycles").select("id, month"),
+    db.from("members").select("id, name, status"),
     readAll<{ id: string; cycle_id: string; member_id: string; title: string; author: string | null; isbn: string | null; created_at: string }>((from, to) =>
-      supabase.from("purchase_requests").select("id, cycle_id, member_id, title, author, isbn, created_at").is("cancelled_at", null)
+      db.from("purchase_requests").select("id, cycle_id, member_id, title, author, isbn, created_at").is("cancelled_at", null)
         .order("created_at").order("id").range(from, to),
     ),
     readAll<{ id: string; cycle_id: string; member_id: string; purchase_request_id: string | null; legacy_isbn: string | null; legacy_book_title: string | null }>((from, to) =>
-      supabase.from("journals").select("id, cycle_id, member_id, purchase_request_id, legacy_isbn, legacy_book_title")
+      db.from("journals").select("id, cycle_id, member_id, purchase_request_id, legacy_isbn, legacy_book_title")
         .order("created_at").order("id").range(from, to),
     ),
   ]);
+  if (cycleError) throw cycleError;
   if (error) throw error;
-  const monthOf = new Map(cycles.map((c) => [c.id, c.month]));
+  const monthOf = new Map((cycles ?? []).map((c) => [c.id as string, c.month as string]));
   return {
-    cycles,
-    data: {
-      members: (members ?? []).map((m) => ({ id: m.id as string, name: m.name as string, left: m.status === "left" })),
-      requests: requests.flatMap((r) => {
-        const month = monthOf.get(r.cycle_id);
-        return month
-          ? [{ id: r.id, cycleId: r.cycle_id, month, memberId: r.member_id, title: r.title, author: r.author, isbn: r.isbn, createdAt: r.created_at }]
-          : [];
-      }),
-      journals: journals.flatMap((j) => {
-        const month = monthOf.get(j.cycle_id);
-        return month
-          ? [{ id: j.id, cycleId: j.cycle_id, month, memberId: j.member_id, requestId: j.purchase_request_id, legacyIsbn: j.legacy_isbn, legacyTitle: j.legacy_book_title }]
-          : [];
-      }),
-    },
+    members: (members ?? []).map((m) => ({ id: m.id as string, name: m.name as string, left: m.status === "left" })),
+    requests: requests.flatMap((r) => {
+      const month = monthOf.get(r.cycle_id);
+      return month
+        ? [{ id: r.id, cycleId: r.cycle_id, month, memberId: r.member_id, title: r.title, author: r.author, isbn: r.isbn, createdAt: r.created_at }]
+        : [];
+    }),
+    journals: journals.flatMap((j) => {
+      const month = monthOf.get(j.cycle_id);
+      return month
+        ? [{ id: j.id, cycleId: j.cycle_id, month, memberId: j.member_id, requestId: j.purchase_request_id, legacyIsbn: j.legacy_isbn, legacyTitle: j.legacy_book_title }]
+        : [];
+    }),
   };
+}
+
+/**
+ * 요청 사이에 나눠 쓰는 동아리 기록 (뭐 읽지?·요청 폼 검색·동아리 베스트·결산이 화면마다 전부 읽지 않게).
+ * 이 행들은 RLS로 멤버 모두에게 같은 내용이 공개라(누가 읽어도 같다) secret key로 한 번 읽어 공유한다. 화면·API가 먼저 멤버인지 확인한다.
+ * 요청·일지·멤버가 바뀌는 서버 액션이 CLUB_TAG를 비우고(club-cache.ts), 놓친 길(시트 옮기기 스크립트 등)은 5분 뒤 새로 읽는다.
+ * 지금 크기는 해마다 수백 KB. Vercel 데이터 캐시 한 칸(2MB)을 넘으면 캐시되지 않고 매번 읽을 뿐 화면은 같다
+ */
+const cachedClubBest = unstable_cache(() => readClubBest(createAdminClient()), ["club-best-data-v1"], { tags: [CLUB_TAG], revalidate: 300 });
+
+/**
+ * 동아리 베스트에 쓰는 기록 전부 + 회차 목록 (회차 상태는 자주 바뀌어 캐시하지 않고 이번 요청에서 새로).
+ * 일지 본문은 한 줄로 보여 줄 것만 journalBodies로. secret key가 없는 환경이면 지금처럼 로그인 사용자 권한으로 바로 읽는다
+ */
+export async function clubBestData(): Promise<{ cycles: Cycle[]; data: BestData }> {
+  const [cycles, data] = await Promise.all([
+    listCycles(),
+    process.env.SUPABASE_SECRET_KEY ? cachedClubBest() : createClient().then(readClubBest),
+  ]);
+  return { cycles, data };
 }
 
 /**

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
+import { clubDataChanged } from "@/lib/club-cache";
 import { toUserMessage } from "@/lib/errors";
 import { normalizeBody } from "@/lib/text";
 import { createClient } from "@/lib/supabase/server";
@@ -24,6 +25,7 @@ export async function saveJournal(_prev: ActionState, formData: FormData): Promi
   if (error) return { ok: false, message: toUserMessage(error) };
   const saved = data as { id: string; late: boolean };
   after(() => notifyNewJournal(saved.id, saved.late)); // 총무 DM은 응답을 보낸 뒤에 (redirect해도 실행된다)
+  clubDataChanged();
   revalidatePath("/", "layout");
   redirect(`/journal?round=${round}&saved=${saved.late ? "late" : "1"}`);
 }
@@ -32,6 +34,7 @@ export async function deleteJournal(_prev: ActionState, formData: FormData): Pro
   const supabase = await createClient();
   const { error } = await supabase.rpc("delete_journal", { p_cycle_id: text(formData, "cycleId") });
   if (error) return { ok: false, message: toUserMessage(error) };
+  clubDataChanged();
   revalidatePath("/", "layout");
   redirect(`/journal?round=${text(formData, "round")}&deleted=1`);
 }

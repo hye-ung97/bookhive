@@ -81,25 +81,24 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
   const cycle = findByKey(open, sp.cycle) ?? open.find((c) => budgets.has(c.id)) ?? open[0];
   const budget = cycle ? budgets.get(cycle.id) : undefined;
   const canRequest = Boolean(budget) && !me.isViewer;
-  const mine = cycle ? await requestsForCycle(cycle.id, me.id) : [];
-  const requestedIsbns = new Set(mine.map((r) => r.isbn).filter((i): i is string => !!i));
 
-  let books: Ranked[] = [];
-  let total = 0;
-  let failed = false;
-  const club = tab.kind === "club" && !term && yes24Enabled() ? await loadClub(me.id, sp.period, pages, cycle?.id ?? null) : null;
-  if (cat && listing) {
-    try {
-      ({ books, total } = await loadBooks(
-        term ? (p) => yes24Search(term, sort.sort, p) : (p) => yes24List(tab.kind as Yes24ListKind, cat.category_id, p),
-        pages,
-      ));
-    } catch (e) {
-      console.warn(term ? "[discover] search failed" : "[discover] list failed", e instanceof Error ? e.message : e);
-      failed = true;
-    }
-  }
-  const lookup = await lookupP;
+  // 내 요청 · 우리 동아리 탭 · yes24 목록(또는 검색) · 동아리 기록은 서로 기다릴 일이 없어 한꺼번에 받는다. yes24를 못 받으면 null
+  const listP: Promise<{ books: Ranked[]; total: number } | null> = cat && listing
+    ? loadBooks(term ? (p) => yes24Search(term, sort.sort, p) : (p) => yes24List(tab.kind as Yes24ListKind, cat.category_id, p), pages).catch((e) => {
+        console.warn(term ? "[discover] search failed" : "[discover] list failed", e instanceof Error ? e.message : e);
+        return null;
+      })
+    : Promise.resolve({ books: [], total: 0 });
+  const [mine, club, listed, lookup] = await Promise.all([
+    cycle ? requestsForCycle(cycle.id, me.id) : Promise.resolve([]),
+    tab.kind === "club" && !term && yes24Enabled() ? loadClub(me.id, sp.period, pages, cycle?.id ?? null) : Promise.resolve(null),
+    listP,
+    lookupP,
+  ]);
+  const requestedIsbns = new Set(mine.map((r) => r.isbn).filter((i): i is string => !!i));
+  const failed = listed === null;
+  const books = listed?.books ?? [];
+  const total = listed?.total ?? 0;
   const marks = new Map<number, ClubMark>();
   if (lookup) for (const b of books) {
     const m = lookup(b);

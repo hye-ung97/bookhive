@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { parseStoreUrl } from "@/lib/books/parse-store-url";
+import { clubDataChanged } from "@/lib/club-cache";
 import { toUserMessage } from "@/lib/errors";
 import { won } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -24,6 +25,7 @@ export async function submitRequest(_prev: ActionState, formData: FormData): Pro
   if (id) {
     const { error } = await supabase.rpc("update_request", { p_id: id, p_title: title, p_price: price });
     if (error) return { ok: false, message: toUserMessage(error) };
+    clubDataChanged();
     revalidatePath("/", "layout");
     redirect("/requests?saved=edit");
   }
@@ -43,6 +45,7 @@ export async function submitRequest(_prev: ActionState, formData: FormData): Pro
   if (error) return { ok: false, message: toUserMessage(error) };
   const created = data as { id: string; remaining: number };
   after(() => notifyNewRequest(created.id)); // 총무 DM은 응답을 보낸 뒤에
+  clubDataChanged();
   revalidatePath("/", "layout");
   return { ok: true, message: `요청했어요 · 남은 금액 ${won(created.remaining)}원` };
 }
@@ -51,6 +54,7 @@ export async function cancelRequest(_prev: ActionState, formData: FormData): Pro
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("cancel_request", { p_id: text(formData, "id") });
   if (error) return { ok: false, message: toUserMessage(error) };
+  clubDataChanged();
   revalidatePath("/", "layout");
   return { ok: true, message: `삭제했어요 · 남은 금액 ${won((data as { remaining: number }).remaining)}원` };
 }
