@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="doan:canvas" content="loading-drafts">
+<meta name="doan:width" content="1960">
+<title>로딩 화면 시안</title>
+<link rel="stylesheet" href="../../src/app/globals.css">
+<style>
+/* 앱 글꼴: layout.tsx의 next/font(Pretendard) 대신 같은 파일을 직접 */
+@font-face { font-family: "Pretendard Variable"; src: url("../../src/app/fonts/PretendardVariable.woff2") format("woff2-variations"); font-weight: 45 920; font-display: swap; }
+:root { --font-pretendard: "Pretendard Variable"; }
+
+/* Tailwind preflight 중 화면에 보이는 것만 (globals.css 첫 줄 @import "tailwindcss"는 캔버스에서 풀리지 않는다) */
+*, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
+button, input, select { font: inherit; color: inherit; background: transparent; }
+ol, ul { list-style: none; }
+h1, h2, h3, h4 { font-size: inherit; font-weight: inherit; }
+a { color: inherit; text-decoration: inherit; }
+table { border-collapse: collapse; }
+svg { display: block; vertical-align: middle; }
+
+/* globals.css의 화면 높이 단위(vh)는 보드 전체 높이로 풀리므로 픽셀로 덮는다 */
+.shell { min-height: 0; }
+.side-inner { position: static; height: auto; min-height: 100%; }
+
+/* ───────── 보드 ───────── */
+body { background: var(--fill2); }
+.board { width: 1960px; padding: 96px 80px; display: flex; flex-direction: column; gap: 112px; }
+/* 프레임 위쪽은 Doan이 프레임 제목을 그리는 자리라 비워 둔다. 설명 캡션은 프레임 아래에 둔다 */
+.frames { display: flex; flex-wrap: wrap; gap: 120px 64px; align-items: flex-start; }
+.fw { display: flex; flex-direction: column; gap: 16px; }
+.fw > .cap { order: 2; }
+.cap { max-width: 1280px; font: 700 14px/20px var(--font-sans); color: var(--ink); }
+.cap span { font-weight: 400; color: var(--ink2); }
+.nc.done { border-style: solid; border-color: var(--ink2); color: var(--ink2); }
+.nc { display: inline-flex; align-items: center; height: 20px; margin-left: 6px; padding: 0 6px; border: 1px dashed var(--red); color: var(--red); font: 700 11px/1 var(--font-sans); vertical-align: 1px; white-space: nowrap; }
+.frame { position: relative; overflow: hidden; background: var(--bg); box-shadow: var(--shadow); }
+.desk { width: 1280px; }
+.desk .shell { min-height: 820px; }
+.mob { width: 390px; }
+.mob .shell { min-height: 844px; }
+.crop { padding: 32px 28px 36px; }
+.crop.w-desk { width: 1100px; }
+/* 지금 코드에 없는 것: 분홍 점선 테두리 (뼈대 위에 바탕색을 깔면 모양이 안 보여서 테두리로) */
+.nw-o { outline: 2px dashed var(--red); outline-offset: 6px; }
+.is-new { background-color: var(--red-soft); box-shadow: 0 0 0 2px var(--red-soft); }
+
+/* 개요 */
+.brief { width: 1800px; padding: 56px 64px 60px; background: var(--bg); border: 2px solid var(--ink); }
+.brief h1 { font: 800 44px/52px var(--font-sans); letter-spacing: -0.03em; }
+.lead { margin-top: 14px; max-width: 110ch; font: 500 17px/28px var(--font-sans); color: var(--ink2); }
+.lead b { color: var(--ink); }
+.flow { margin-top: 32px; }
+.flow > li .st { display: inline-flex; margin-left: 8px; padding: 2px 6px; border: 1px solid currentColor; font: 700 11px/1 var(--font-sans); vertical-align: 2px; }
+.cmp { width: 100%; margin-top: 36px; }
+.cmp th, .cmp td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.cmp thead th { padding-top: 0; border-bottom: 2px solid var(--ink); font: 800 15px/22px var(--font-sans); color: var(--ink); }
+.cmp tbody th { width: 140px; font: 700 13px/22px var(--font-sans); color: var(--ink); }
+.cmp td b { color: var(--ink); }
+.cmp .rec { background: var(--fill); padding-left: 16px; }
+.cmp thead .rec { background: var(--ink); color: var(--on); }
+.cmp .rec + th, .cmp .rec + td { padding-left: 16px; }
+.brief-cols { margin-top: 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
+.brief-cols h3 { padding-bottom: 8px; border-bottom: 2px solid var(--ink); font: 800 15px/22px var(--font-sans); }
+.brief-cols li { padding: 10px 0; border-bottom: 1px solid var(--rule); font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.brief-cols li b { color: var(--ink); }
+.brief-cols .ask li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 6px; }
+.brief-cols .ask li > i { font: 800 13px/22px var(--font-sans); font-style: normal; color: var(--red); }
+.brief-cols .ask li > span > em { display: block; margin-top: 4px; font-style: normal; color: var(--ink2); }
+.brief code, .spec code, .grp-top code { padding: 1px 4px; background: var(--fill); font: 500 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+.legend-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 28px; font: 500 13px/20px var(--font-sans); color: var(--ink2); }
+.legend-new > span { display: inline-flex; align-items: center; gap: 8px; }
+.legend-new i { display: inline-block; width: 28px; height: 16px; border: 2px dashed var(--red); }
+
+/* 묶음 머리 */
+.grp { display: flex; flex-direction: column; gap: 88px; }
+.grp-top { display: grid; grid-template-columns: 88px 560px 1fr; gap: 32px; align-items: end; padding-bottom: 18px; border-bottom: 2px solid var(--ink); }
+.grp-top .no { font: 800 56px/56px var(--font-sans); letter-spacing: -0.04em; color: var(--past); }
+.grp-top h2 { font: 800 32px/40px var(--font-sans); letter-spacing: -0.02em; }
+.grp-top h2 em { font-style: normal; display: inline-flex; margin-left: 10px; padding: 3px 8px; background: var(--ink); color: var(--on); font: 800 13px/1 var(--font-sans); vertical-align: 8px; }
+.grp-top h2 em.opt { background: var(--bg); color: var(--ink); border: 2px solid var(--ink); padding: 1px 6px; }
+.grp-top .route { margin-top: 6px; font: 500 14px/20px var(--font-sans); color: var(--ink2); }
+.grp-top .notes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.grp-top .notes b { color: var(--ink); }
+.grp-top .notes div > b:first-child { display: block; margin-bottom: 4px; }
+
+/* 기준·구현 표 */
+.spec { width: 1280px; padding: 36px 40px 40px; }
+.spec h3 { padding-bottom: 10px; border-bottom: 2px solid var(--ink); font: 800 20px/28px var(--font-sans); }
+.spec h3 + p { margin-top: 10px; font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.spec h3 + p b { color: var(--ink); }
+.spec .tbl { width: 100%; margin-top: 8px; }
+.spec .tbl td { vertical-align: top; padding-top: 14px; padding-bottom: 14px; font-size: 13px; line-height: 20px; }
+.spec .tbl td:first-child { width: 220px; font-weight: 800; }
+.spec .tbl td:nth-child(2) { width: 300px; }
+.spec .tbl td:nth-child(3) { color: var(--ink2); }
+.spec .tbl td b { font-weight: 800; color: var(--ink); }
+.spec .sub { margin-top: 36px; }
+pre.code { margin-top: 12px; padding: 16px 18px; background: var(--fill); border-left: 4px solid var(--ink); overflow: hidden; font: 500 12px/19px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); white-space: pre; }
+pre.code .c { color: var(--ink2); }
+.tag { display: inline-flex; padding: 2px 6px; border: 1px solid var(--ink2); font: 700 11px/14px var(--font-sans); color: var(--ink2); white-space: nowrap; }
+.tag.new { border: 1px dashed var(--red); color: var(--red); }
+
+/* 표지 자리 (뭐 읽지? 카드) */
+.cv { position: relative; display: flex; flex-direction: column; justify-content: space-between; aspect-ratio: 2 / 3; padding: 36px 11px 12px; overflow: hidden; border: 1px solid var(--rule); background: var(--fill); color: var(--ink); }
+.cv b { font: 800 15px/19px var(--font-sans); letter-spacing: -0.02em; word-break: keep-all; }
+.cv.v1 { background: var(--ink); border-color: var(--ink); color: var(--on); }
+.cv.v2 { background: var(--fill2); border-color: var(--fill2); }
+.cv.v3 { background: repeating-linear-gradient(135deg, var(--fill2) 0 6px, var(--bg) 6px 12px); }
+.cv.v4 { background: var(--bg); border: 2px solid var(--ink); }
+.cv.v5 { background: var(--past); border-color: var(--past); }
+
+/* ───────── A·C는 12/9 코드로 옮김: 뼈대(.sk-*)·막대(.lk-bar)·점(.lk-dot)은 globals.css 그대로 ───────── */
+/* 보드에서는 한 번만 도는 움직임을 쓰지 않는다: 뼈대가 0.15초 뒤 나타나는 것(sk-in)은 멈춘 채 다 보인 모습으로 */
+.board .sk-page { animation: none; }
+/* 목록 흐림: 앱에서는 main 안 규칙(main *:has([data-pending]) ~ *)이 하는데, 이 크롭에는 main이 없어 같은 값을 직접 */
+.is-waiting { opacity: 0.45; }
+/* 타임라인 작은 화면의 메뉴 점 (진짜 점 .lk-dot을 줄여 그린 것) */
+@keyframes lk-dot { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+
+/* B · 위쪽 진행 막대 */
+.top-bar { position: absolute; z-index: 5; top: 0; left: 0; right: 0; height: 3px; }
+.top-bar::before { content: ""; position: absolute; inset: 0 38% 0 0; background: var(--ink); }
+
+/* 지금 · 타임라인 (작게 줄인 화면) */
+.tl { width: 1800px; padding: 40px 48px 44px; }
+.tl h3 { font: 800 20px/28px var(--font-sans); }
+.tl > p { margin-top: 6px; font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.tl-row { display: grid; grid-template-columns: 150px repeat(3, minmax(0, 1fr)); gap: 0 28px; align-items: start; margin-top: 28px; }
+.tl-row + .tl-row { padding-top: 28px; border-top: 1px solid var(--rule); }
+.tl-lbl { padding-top: 6px; font: 800 16px/22px var(--font-sans); }
+.tl-lbl small { display: block; margin-top: 4px; font: 500 12px/18px var(--font-sans); color: var(--ink2); }
+.tl-step { display: grid; gap: 10px; }
+.tl-t { display: flex; align-items: baseline; gap: 8px; font: 800 14px/20px var(--font-sans); }
+.tl-t span { font: 500 13px/20px var(--font-sans); color: var(--ink2); }
+.tl-t.bad span { color: var(--red); font-weight: 700; }
+.mini { display: grid; grid-template-columns: 74px minmax(0, 1fr); height: 230px; border: 1px solid var(--rule); background: var(--bg); overflow: hidden; position: relative; }
+.mini-side { display: grid; align-content: start; gap: 2px; padding: 10px 0; border-right: 1px solid var(--ink); }
+.mini-side b { padding: 0 8px 8px; font: 800 10px/12px var(--font-sans); }
+.mini-side span { padding: 4px 8px; font: 600 9px/11px var(--font-sans); color: var(--ink2); }
+.mini-side span.on { background: var(--ink); color: var(--on); }
+.mini-side span.lk-wait::after { width: 4px; height: 4px; margin-left: 4px; vertical-align: 1px; content: ""; display: inline-block; background: currentColor; animation: lk-dot 0.9s ease-in-out infinite; }
+.mini-main { display: grid; align-content: start; gap: 10px; padding: 14px 16px; }
+.mini-main h4 { font: 800 15px/18px var(--font-sans); letter-spacing: -0.02em; }
+.mini-main .bx { height: 34px; background: var(--fill); }
+.mini-main .ln { height: 8px; background: var(--fill2); }
+.mini-main .ln.w70 { width: 70%; }
+.mini-main .ln.w50 { width: 50%; }
+.mini-main .ln.ink { background: var(--ink); height: 2px; }
+.mini-main .skel { height: 8px; }
+.mini-main .skel.bx { height: 34px; }
+.cursor { position: absolute; width: 14px; height: 14px; }
+.cursor::before { content: ""; position: absolute; inset: 0; background: var(--ink); clip-path: polygon(0 0, 0 100%, 30% 72%, 52% 100%, 64% 94%, 44% 66%, 80% 66%); }
+.tl-note { font: 500 12px/18px var(--font-sans); color: var(--ink2); }
+
+/* 모바일 폭 */
+@container app (max-width: 767px) {
+  .cv { padding: 28px 7px 8px; }
+  .cv b { font-size: 10px; line-height: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mini-side span.lk-wait::after { animation: none; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- source: src/components/icon.tsx -->
+  <defs>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-chevL" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  </defs>
+</svg>
+
+<div class="board">
+
+  <!-- ═══════════ 개요 ═══════════ -->
+  <section class="brief" data-doan-frame="brief" data-doan-title="개요 · 화면을 옮길 때 바로 반응하기">
+    <h1>눌렀는데 그대로? — 화면을 옮길 때 바로 반응하기</h1>
+    <p class="lead">지금은 메뉴나 버튼을 누르면 <b>서버가 새 화면을 다 그릴 때까지 지금 화면이 그대로</b> 있어요. 그동안 아무 표시가 없어 “눌렸나?” 하고 또 누르게 돼요. 로그인 확인 → 화면 쿼리 2~3번(뭐 읽지?는 yes24까지)이라 보통 1초 안팎이고, 서버가 한동안 쉬었으면 더 걸려요. 또 로딩 화면(<code>loading.tsx</code>)이 하나도 없어서 <b>Next.js가 다음 화면의 틀을 미리 받아 두지 못해요</b>. 로딩 화면을 두면 메뉴가 보이는 동안 그 틀을 미리 받아 둬서, 누르자마자 바뀌어요. 데이터 자체가 빨라지는 건 아니지만 <b>멈춘 것처럼 보이는 시간</b>이 사라져요.</p>
+    <ol class="phase flow">
+      <li class="now"><b>A · 화면 뼈대 <span class="st">구현 · 12/9</span></b>다른 화면으로 갈 때: 메뉴를 누르자마자 그 화면 제목과 회색 뼈대. 데이터가 오면 그 자리에 바로 채워져요. 0.15초 안에 끝나면 뼈대는 안 보여요.</li>
+      <li><b>B · 위쪽 진행 막대 <span class="st">채택 안 함</span></b>화면은 그대로 두고 맨 위에 얇은 막대만 달려요. 눌린 건 알 수 있지만, 새 화면은 지금처럼 다 그려질 때까지 안 바뀌어요.</li>
+      <li><b>C · 누른 자리 표시 <span class="st">구현 · 12/9</span></b>같은 화면 안에서 탭·칩·기간·정렬·[더 보기]를 누를 때: 누른 칸 아래 막대가 달리고 목록만 흐려져요. 위의 남은 금액·검색 칸은 그대로라 자리를 잃지 않아요.</li>
+    </ol>
+
+    <table class="cmp">
+      <thead>
+        <tr><th></th><th class="rec">A 화면 뼈대 + C 누른 자리 (구현)</th><th>B 위쪽 진행 막대</th><th>C만</th></tr>
+      </thead>
+      <tbody>
+        <tr><th>다른 화면으로</th><td class="rec"><b>누르자마자</b> 새 화면 제목 + 뼈대 (미리 받아 둔 틀)</td><td>지금 화면 그대로, 맨 위 막대만</td><td>누른 메뉴 옆에 깜빡이는 점</td></tr>
+        <tr><th>같은 화면 안 (탭·칩)</th><td class="rec">누른 칸 아래 막대 + 목록만 흐리게 (C)</td><td>맨 위 막대</td><td>누른 칸 아래 막대 + 목록만 흐리게</td></tr>
+        <tr><th>좋은 점</th><td class="rec">멈춘 느낌이 사라져요. 화면 틀을 미리 받아 둬서 실제로도 조금 빨라져요</td><td>가장 가벼워요. 레이아웃이 안 흔들려요</td><td>화면이 덜 바뀌어요</td></tr>
+        <tr><th>아쉬운 점</th><td class="rec">화면마다 내용이 들어올 때 한 번 바뀌어요. 뼈대는 모든 화면 같은 모양이라 실제 화면과 조금 달라요</td><td>새 화면은 지금처럼 늦게 떠요. 막대가 작아 놓치기 쉬워요. 미리 받기 이점이 없어요</td><td>다른 화면으로 갈 땐 여전히 기다림. 미리 받기 이점이 없어요</td></tr>
+        <tr><th>크기</th><td class="rec"><b>작음</b> · 로딩 파일 4개 + 뼈대 하나 + 누른 자리 표시 하나</td><td><b>작음</b></td><td><b>작음</b></td></tr>
+      </tbody>
+    </table>
+
+    <div class="brief-cols">
+      <div>
+        <h3>어떻게 보이나 (자세한 건 ‘어디서 무엇이’ 프레임)</h3>
+        <ul>
+          <li><b>제목은 진짜 글자로 바로.</b> 주소만 보고 “책 요청”, “뭐 읽지?”, “내 기록”처럼 그 화면의 진짜 제목을 먼저 띄워요. 날짜나 회차가 들어가는 제목(홈, ‘1월 회차 일지’)은 짧은 이름(“일지”)이나 뼈대 줄로. 나머지는 회색 칸이 은은하게 반짝여요(지금 요청 폼 검색 목록의 뼈대와 같은 반짝임).</li>
+          <li><b>빠르면 안 보여요.</b> 0.15초 뒤에 나타나서, 금방 뜨는 화면에선 깜빡이지 않아요.</li>
+          <li><b>왼쪽 목차·하단 탭은 바로 옮겨 가요.</b> 누른 메뉴가 바로 검게 바뀌어 어디로 가는지 보여요.</li>
+          <li><b>움직임 줄이기</b>를 켠 기기에선 반짝임·막대가 멈춰 있어요. 화면 낭독기에는 “불러오는 중”.</li>
+          <li><b>처음 들어올 때(로그인 직후)는 그대로.</b> 로그인 확인이 화면 틀 쪽에 있어서 첫 화면은 지금처럼 기다려요. 사이트 안에서 옮겨 다닐 때만 빨라져요.</li>
+        </ul>
+      </div>
+      <div class="ask">
+        <h3>정한 것 · 12/9 구현</h3>
+        <ul>
+          <li><i>Q1</i><span><b>A + C.</b> 다른 화면은 뼈대, 같은 화면 안은 누른 자리. B는 채택하지 않았어요.</span></li>
+          <li><i>Q2</i><span><b>뼈대는 공통 하나</b>(제목 + 금액 칸 + 줄 목록). 뭐 읽지? 표지 격자 뼈대는 써 보고 필요하면.</span></li>
+          <li><i>Q3</i><span><b>0.15초 기다렸다 보이기.</b> 뼈대·목록 흐림 모두.</span></li>
+          <li><i>참고</i><span><b>홈 화면 감싸기는 필요 없었어요.</b><em>이 Next.js는 ?round= 같은 주소 조건을 화면 키에 넣지 않아서, 같은 화면의 탭·칩·회차 선택에서는 어디서도 뼈대가 뜨지 않아요. 그 자리는 C가 맡아요.</em></span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="legend-new"><span><i></i>빨간 점선 = 코드에 없음 (B만). A·C는 12/9 코드로 옮겼어요</span><span>시간은 예시예요. 책·사람·숫자도 예시. 이서연 기준.</span></p>
+  </section>
+
+  <!-- ═══════════ 지금 vs 추천 · 타임라인 ═══════════ -->
+  <section class="frame tl" data-doan-frame="timeline" data-doan-title="지금 · A+C · 누른 뒤 시간 순서">
+    <h3>홈에서 [구매 요청]을 누른 뒤</h3>
+    <p>같은 1초라도, 지금은 1초 내내 “안 눌렸나?”이고 A+C는 누르자마자 바뀐 게 보여요. 시간은 예시예요.</p>
+    <div class="tl-row">
+      <p class="tl-lbl">지금<small>로딩 화면 없음</small></p>
+      <div class="tl-step">
+        <p class="tl-t">0초<span>누름</span></p>
+        <div class="mini"><div class="mini-side"><b>시끌북적</b><span class="on">홈</span><span>구매 요청</span><span>일지 쓰기</span><span>내 기록</span></div><div class="mini-main"><h4>12월 9일 수요일</h4><span class="ln w70"></span><span class="bx"></span><span class="ln ink"></span><span class="ln"></span><span class="ln w70"></span><span class="ln"></span></div><span class="cursor" style="left:40px;top:44px"></span></div>
+      </div>
+      <div class="tl-step">
+        <p class="tl-t bad">0.1 ~ 1초<span>그대로 — 아무 변화 없음</span></p>
+        <div class="mini"><div class="mini-side"><b>시끌북적</b><span class="on">홈</span><span>구매 요청</span><span>일지 쓰기</span><span>내 기록</span></div><div class="mini-main"><h4>12월 9일 수요일</h4><span class="ln w70"></span><span class="bx"></span><span class="ln ink"></span><span class="ln"></span><span class="ln w70"></span><span class="ln"></span></div><span class="cursor" style="left:40px;top:44px"></span></div>
+        <p class="tl-note">눌렸는지 몰라 또 누르거나 다른 메뉴를 눌러요</p>
+      </div>
+      <div class="tl-step">
+        <p class="tl-t">1초<span>새 화면</span></p>
+        <div class="mini"><div class="mini-side"><b>시끌북적</b><span>홈</span><span class="on">구매 요청</span><span>일지 쓰기</span><span>내 기록</span></div><div class="mini-main"><h4>책 요청</h4><span class="ln w50"></span><span class="bx"></span><span class="ln ink"></span><span class="ln"></span><span class="ln"></span><span class="ln w70"></span></div></div>
+      </div>
+    </div>
+    <div class="tl-row">
+      <p class="tl-lbl">A + C<small>뼈대 · 누른 자리</small></p>
+      <div class="tl-step">
+        <p class="tl-t">0초<span>누름 → 메뉴가 바로 옮겨 감</span></p>
+        <div class="mini"><div class="mini-side"><b>시끌북적</b><span>홈</span><span class="on">구매 요청</span><span>일지 쓰기</span><span>내 기록</span></div><div class="mini-main"><h4>12월 9일 수요일</h4><span class="ln w70"></span><span class="bx"></span><span class="ln ink"></span><span class="ln"></span><span class="ln w70"></span><span class="ln"></span></div><span class="cursor" style="left:40px;top:44px"></span></div>
+      </div>
+      <div class="tl-step">
+        <p class="tl-t">0.15초<span>제목 + 뼈대</span></p>
+        <div class="mini"><div class="mini-side"><b>시끌북적</b><span>홈</span><span class="on">구매 요청</span><span>일지 쓰기</span><span>내 기록</span></div><div class="mini-main"><h4>책 요청</h4><span class="skel w50" style="width:50%"></span><span class="skel bx"></span><span class="ln ink"></span><span class="skel"></span><span class="skel" style="width:70%"></span><span class="skel"></span></div></div>
+        <p class="tl-note">틀은 메뉴가 보일 때 미리 받아 둬서 바로 떠요</p>
+      </div>
+      <div class="tl-step">
+        <p class="tl-t">1초<span>새 화면 (같은 자리에 채워짐)</span></p>
+        <div class="mini"><div class="mini-side"><b>시끌북적</b><span>홈</span><span class="on">구매 요청</span><span>일지 쓰기</span><span>내 기록</span></div><div class="mini-main"><h4>책 요청</h4><span class="ln w50"></span><span class="bx"></span><span class="ln ink"></span><span class="ln"></span><span class="ln"></span><span class="ln w70"></span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ A 화면 뼈대 ═══════════ -->
+  <section class="grp" data-doan-id="g-a">
+    <div class="grp-top">
+      <span class="no">A</span>
+      <div><h2>화면 뼈대<em>구현 · 12/9</em></h2><p class="route">목차·하단 탭·화면 안 링크로 다른 화면에 갈 때 (홈 → 구매 요청, 구매 요청 → 뭐 읽지?, 동아리 베스트 → 결산, 운영 메뉴끼리)</p></div>
+      <div class="notes">
+        <div><b>보이는 것</b>왼쪽 목차·사이드는 그대로, 본문 자리에 그 화면 제목(진짜 글자)과 회색 뼈대: 설명 줄 · 금액 칸 · 줄 목록. 0.15초 뒤에 나타나고, 데이터가 오면 그 자리에 바로 바뀌어요.</div>
+        <div><b>그대로인 것</b>목차·하단 탭·푸터, 화면 모양. 화면을 다 그린 뒤의 모습은 지금과 같아요. 저장·요청 같은 버튼은 지금처럼 버튼 안에서 “저장 중…”.</div>
+      </div>
+    </div>
+    <div class="frames">
+
+      <div class="fw">
+        <p class="cap">A · 데스크톱 1280 · 홈에서 [구매 요청]을 누르고 0.15초 <span>· 목차는 바로 ‘구매 요청’이 검게 · 제목 “책 요청”(그 화면의 진짜 제목)은 주소로 바로 · 나머지는 반짝이는 회색 칸</span><span class="nc done">12/9 구현</span></p>
+        <div class="frame desk app-frame" data-doan-frame="a-desktop" data-doan-title="A 화면 뼈대 · 데스크톱" data-doan-implements="src/components/page-skeleton.tsx">
+          <div class="shell">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#">홈</a><a class="nav" href="#" aria-current="page">구매 요청</a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#">동아리 베스트</a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                </nav>
+                <div class="who"><b>이서연</b>멤버</div>
+              </div>
+            </aside>
+            <div class="maincol">
+              <main>
+                <div class="sk-page" aria-busy="true" data-doan-id="a-skeleton"><div class="page-head"><div><h1 class="t-title">책 요청</h1><span class="skel sk-sub"></span></div></div><div class="sk-box"><span class="sk-two"><span class="skel sk-w70"></span><span class="skel sk-num"></span></span><span class="skel sk-thin"></span><span class="skel"></span></div><div class="sk-sec"><div class="sk-sec-h"><span class="skel sk-h"></span><span class="skel sk-w120"></span></div><div class="sk-item"><span class="sk-two"><span class="skel" style="width:60%"></span><span class="skel sk-thin" style="width:36%"></span></span><span class="skel"></span><span class="skel sk-btn"></span></div><div class="sk-item"><span class="sk-two"><span class="skel" style="width:48%"></span><span class="skel sk-thin" style="width:30%"></span></span><span class="skel"></span><span class="skel sk-btn"></span></div><div class="sk-item"><span class="sk-two"><span class="skel" style="width:66%"></span><span class="skel sk-thin" style="width:39%"></span></span><span class="skel"></span><span class="skel sk-btn"></span></div></div><p class="sr-only" role="status">불러오는 중</p></div>
+              </main>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="fw">
+        <p class="cap">A · 모바일 390 · 하단 탭 [내 기록] <span>· 하단 탭도 바로 옮겨 감 · 같은 뼈대가 한 줄로</span><span class="nc done">12/9 구현</span></p>
+        <div class="frame mob app-frame" data-doan-frame="a-mobile" data-doan-title="A 화면 뼈대 · 모바일" data-doan-implements="src/components/page-skeleton.tsx">
+          <div class="shell">
+            <div class="maincol">
+              <header class="appbar"><a class="logo" href="#">시끌북적</a><div class="appbar-right"><span class="mono" aria-hidden="true">서</span></div></header>
+              <main>
+                <div class="sk-page" aria-busy="true"><div class="page-head"><div><h1 class="t-title">내 기록</h1><span class="skel sk-sub"></span></div></div><div class="sk-box"><span class="sk-two"><span class="skel sk-w70"></span><span class="skel sk-num"></span></span><span class="skel sk-thin"></span><span class="skel"></span></div><div class="sk-sec"><div class="sk-sec-h"><span class="skel sk-h"></span><span class="skel sk-w120"></span></div><div class="sk-item"><span class="sk-two"><span class="skel" style="width:60%"></span><span class="skel sk-thin" style="width:36%"></span></span><span class="skel"></span><span class="skel sk-btn"></span></div><div class="sk-item"><span class="sk-two"><span class="skel" style="width:48%"></span><span class="skel sk-thin" style="width:30%"></span></span><span class="skel"></span><span class="skel sk-btn"></span></div><div class="sk-item"><span class="sk-two"><span class="skel" style="width:66%"></span><span class="skel sk-thin" style="width:39%"></span></span><span class="skel"></span><span class="skel sk-btn"></span></div></div><p class="sr-only" role="status">불러오는 중</p></div>
+              </main>
+            </div>
+            <nav class="tabs" aria-label="하단 메뉴"><a href="#">홈</a><a href="#">구매 요청</a><a href="#">일지</a><a href="#" aria-current="page">내 기록</a></nav>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════ C 누른 자리 ═══════════ -->
+  <section class="grp" data-doan-id="g-c">
+    <div class="grp-top">
+      <span class="no">C</span>
+      <div><h2>누른 자리 표시<em>구현 · 12/9</em></h2><p class="route">같은 화면 안: 뭐 읽지? 탭·분야·기간·[더 보기], 홈 회차·내 것만, 모두의 일지 회차, 동아리 베스트 기간</p></div>
+      <div class="notes">
+        <div><b>보이는 것</b>누른 탭·칩은 바탕이 옅어지고 아래로 검은 막대가 달려요. 그 아래 목록만 흐려지고(이전 결과 그대로), 새 결과가 오면 바뀌어요. 검색 [찾기]는 지금처럼 “찾는 중…”.</div>
+        <div><b>왜 뼈대가 아니라</b>같은 화면 안에서 탭을 바꿀 때마다 화면 전체가 뼈대로 바뀌면 위의 남은 금액·검색 칸까지 사라졌다 나타나 더 정신없어요. 바뀌는 목록만 표시해요.</div>
+      </div>
+    </div>
+    <div class="frames">
+
+      <div class="fw">
+        <p class="cap">C · 뭐 읽지? 베스트셀러에서 [스테디셀러]를 누른 직후 (본문만) <span>· 누른 탭 아래 막대가 달리고, 아래 카드는 이전 목록이 흐리게 · 위 탭 줄·안내는 그대로</span><span class="nc done">12/9 구현</span></p>
+        <div class="frame crop w-desk app-frame" data-doan-frame="c-tabs" data-doan-title="C 누른 자리 · 뭐 읽지? 탭" data-doan-implements="src/components/pending-mark.tsx">
+          <div class="dc-ctrl">
+            <div class="seg" role="group" aria-label="추천 목록"><a href="#">우리 동아리</a><a href="#" aria-current="true">베스트셀러</a><a href="#" data-doan-id="c-tab-pending">스테디셀러<span class="lk-bar" data-pending="" aria-hidden="true"></span></a><a href="#">주목할 신간</a></div>
+            <span class="hint">yes24 종합 베스트셀러 · 1시간마다 새로 받아요 · 이 중 동아리가 고른 책 6권</span>
+          </div>
+          <nav class="dc-cats" aria-label="분야" style="margin-top:16px">
+            <a href="#" aria-current="true">소설/시/희곡</a><a href="#">에세이</a><a href="#">인문</a><a href="#">사회 정치</a><a href="#">자연과학</a>
+          </nav>
+          <ol class="dc-grid is-waiting" style="margin-top:24px" data-doan-id="c-grid-wait">
+            <li class="dc"><span class="dc-cv"><span class="cv v1"><b>소년이 온다</b></span><span class="dc-rank">1</span></span><h3 class="dc-t">소년이 온다</h3><p class="dc-a">한강 · 창비</p><p class="dc-p"><b>13,500원</b></p></li>
+            <li class="dc"><span class="dc-cv"><span class="cv v4"><b>혼모노</b></span><span class="dc-rank">2</span></span><h3 class="dc-t">혼모노</h3><p class="dc-a">성해나 · 창비</p><p class="dc-p"><b>16,200원</b></p></li>
+            <li class="dc"><span class="dc-cv"><span class="cv v2"><b>급류</b></span><span class="dc-rank">3</span></span><h3 class="dc-t">급류</h3><p class="dc-a">정대건 · 민음사</p><p class="dc-p"><b>12,600원</b></p></li>
+            <li class="dc"><span class="dc-cv"><span class="cv v5"><b>작별하지 않는다</b></span><span class="dc-rank">4</span></span><h3 class="dc-t">작별하지 않는다</h3><p class="dc-a">한강 · 문학동네</p><p class="dc-p"><b>15,120원</b></p></li>
+            <li class="dc"><span class="dc-cv"><span class="cv v3"><b>모순</b></span><span class="dc-rank">5</span></span><h3 class="dc-t">모순</h3><p class="dc-a">양귀자 · 쓰다</p><p class="dc-p"><b>11,700원</b></p></li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="fw">
+        <p class="cap">C · 목차를 눌렀는데 뼈대를 아직 못 받았을 때 (느린 와이파이·데이터) <span>· 누른 메뉴 옆 작은 점이 깜빡 · 빠른 망에선 거의 안 보여요</span><span class="nc done">12/9 구현</span></p>
+        <div class="frame desk app-frame" data-doan-frame="c-nav" data-doan-title="C 누른 자리 · 목차 (느린 망)" data-doan-implements="src/components/app-shell.tsx" style="width:820px">
+          <div class="shell" style="min-height:420px">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#" aria-current="page">홈</a><a class="nav" href="#" data-doan-id="c-nav-wait">구매 요청<span class="lk-dot" data-pending="" aria-hidden="true"></span></a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#">동아리 베스트</a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                </nav>
+              </div>
+            </aside>
+            <div class="maincol"><main><div class="page-head"><div><h1 class="t-title">12월 9일 수요일</h1><p class="page-sub">이서연님 할 일 1개 — <b>1월 책 요청</b> <em>D-3</em>.</p></div></div></main></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════ B 위쪽 진행 막대 ═══════════ -->
+  <section class="grp" data-doan-id="g-b">
+    <div class="grp-top">
+      <span class="no">B</span>
+      <div><h2>위쪽 진행 막대<em class="opt">채택 안 함</em></h2><p class="route">모든 화면 이동 · 같은 화면 안 탭·칩도</p></div>
+      <div class="notes">
+        <div><b>보이는 것</b>본문 맨 위에 3px 검은 막대가 왼쪽에서 달려요. 지금 화면은 그대로, 새 화면이 다 그려지면 막대가 끝까지 차고 사라져요.</div>
+        <div><b>아쉬운 점</b>눌린 건 알 수 있지만 새 화면은 지금처럼 늦게 떠요. 화면 틀을 미리 받는 이점도 없어요. 큰 화면에선 막대가 시선 밖이라 놓치기 쉬워요.</div>
+      </div>
+    </div>
+    <div class="frames">
+      <div class="fw">
+        <p class="cap">B · 데스크톱 · 홈에서 [구매 요청]을 누르고 0.5초 <span>· 목차·본문은 아직 홈</span><span class="nc">코드에 없음 · 채택 안 함</span></p>
+        <div class="frame desk app-frame" data-doan-frame="b-desktop" data-doan-title="B 위쪽 진행 막대 · 데스크톱 (채택 안 함)">
+          <span class="top-bar nw-o" data-doan-id="b-bar"></span>
+          <div class="shell" style="min-height:520px">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#" aria-current="page">홈</a><a class="nav" href="#">구매 요청</a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#">동아리 베스트</a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                </nav>
+                <div class="who"><b>이서연</b>멤버</div>
+              </div>
+            </aside>
+            <div class="maincol"><main>
+              <div class="page-head"><div><h1 class="t-title">12월 9일 수요일</h1><p class="page-sub">이서연님 할 일 1개 — <b>1월 책 요청</b> <em>D-3</em>.</p></div></div>
+              <div class="dc-budget"><div class="dc-bud-k"><span>2027년 1월 회차에 담을 수 있는 금액</span><b>14,880<small>원</small></b></div><div class="dc-bud-g"><div class="gauge"><span class="g-used" style="width:50.4%"></span></div></div><div class="dc-bud-d">요청 마감 <b>12/12(토)</b></div></div>
+            </main></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 어디서 무엇이 · 구현 ═══════════ -->
+  <section class="grp" data-doan-id="g-common">
+    <div class="grp-top">
+      <span class="no">·</span>
+      <div><h2>어디서 무엇이 · 구현</h2><p class="route">A + C 기준</p></div>
+      <div class="notes">
+        <div><b>데이터는 그대로</b>쿼리·화면 내용은 바뀌지 않아요. 기다리는 동안 무엇을 보여 주나만 바꿔요. 쿼리 쪽은 별도 성능 개선(동아리 기록 캐시 등)으로.</div>
+        <div><b>미리 받기</b>로딩 화면이 생기면 목차·하단 탭처럼 화면에 보이는 링크는 Next.js가 그 화면의 틀(제목·뼈대)을 미리 받아 둬요. 데이터는 누를 때 받아요.</div>
+      </div>
+    </div>
+    <div class="frames">
+
+      <div class="fw">
+        <p class="cap">어디서 무엇이 보이나</p>
+        <div class="frame spec" data-doan-frame="where" data-doan-title="어디서 무엇이 보이나">
+          <h3>누른 곳 → 기다리는 동안</h3>
+          <p>“지금 그대로”는 원래 있던 표시예요. 나머지는 12/9에 코드로 옮겼어요.</p>
+          <table class="tbl">
+            <tbody>
+              <tr><td>목차 · 하단 탭 · 운영 메뉴</td><td>A 뼈대 (목차는 바로 옮겨 감)</td><td>못 받았으면 누른 메뉴 옆 점(C).</td></tr>
+              <tr><td>화면 안 링크로 다른 화면</td><td>A 뼈대</td><td>책 요청 → 뭐 읽지?, 동아리 베스트 → 2026 결산, 내 기록 → 벌점, 홈 → 일지 쓰기, 요청 [수정].</td></tr>
+              <tr><td>같은 화면 안 탭·칩·정렬·[더 보기]</td><td>C 누른 칸 막대 + 목록 흐리게</td><td>뭐 읽지? 탭·분야·기간·정렬·[더 보기], 홈 회차·내 것만, 모두의 일지 회차, 동아리 베스트 기간. 위쪽 금액·검색 칸은 그대로.</td></tr>
+              <tr><td>뭐 읽지? 검색 [찾기]</td><td>지금 그대로 “찾는 중…”</td><td>결과 목록도 같이 흐리게(C와 같은 흐림)만 더해요.</td></tr>
+              <tr><td>요청·저장·삭제 버튼, 확인창</td><td>지금 그대로</td><td>버튼 안 “요청하는 중…” 등. 바꾸지 않아요.</td></tr>
+              <tr><td>처음 들어올 때 · 새로고침</td><td>지금 그대로 (브라우저 기본)</td><td>로그인 확인이 화면 틀(레이아웃)에 있어 뼈대를 먼저 보낼 수 없어요.</td></tr>
+              <tr><td>0.15초 안에 끝나면</td><td>아무것도 안 보여요</td><td>뼈대·흐림 모두 0.15초 뒤에 나타나요(번쩍임 방지).</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="fw">
+        <p class="cap">구현 <span>· 데이터·화면 모양은 그대로, 파일 몇 개와 작은 표시 하나</span></p>
+        <div class="frame spec" data-doan-frame="impl" data-doan-title="구현 방법" data-doan-implements="src/app/globals.css">
+          <h3>만드는 것</h3>
+          <p>뼈대는 <b>공통 하나</b>(<code>PageSkeleton</code>), 로딩 파일은 <b>화면이 여러 개인 묶음마다</b> 하나씩 둬요. 같은 화면 안 탭·칩에서 뼈대가 번쩍이지 않게 하는 게 핵심이에요.</p>
+          <table class="tbl">
+            <tbody>
+              <tr><td><code>components/page-skeleton.tsx</code></td><td>제목 + 설명 줄 + 금액 칸 + 줄 목록 <span class="tag">12/9</span></td><td>제목은 주소로(<code>usePathname</code>: /requests → 책 요청, /requests/discover → 뭐 읽지?, /me → 내 기록…). 홈 날짜·‘1월 회차 일지’처럼 그때그때 다른 제목은 짧은 이름이나 뼈대 줄로. <code>aria-busy</code> · “불러오는 중”. 0.15초 뒤 나타나기는 CSS(<code>animation-delay</code>), 반짝임은 지금 <code>.skel</code>.</td></tr>
+              <tr><td><code>(app)/loading.tsx</code> 외 3개</td><td><code>(app)</code> · <code>requests/</code> · <code>best/</code> · <code>admin/</code> <span class="tag">12/9</span></td><td>각 묶음 안에서 다른 화면으로 갈 때 뼈대. 이 Next.js는 ?tab= 같은 주소 조건을 화면 키에 넣지 않아, 같은 화면에선 어디서도 뼈대가 뜨지 않아요(홈 감싸기 필요 없음).</td></tr>
+              <tr><td><code>PendingMark</code></td><td>누른 칸 막대 · 메뉴 점 <span class="tag">12/9</span></td><td><code>useLinkStatus</code>로 그 링크가 기다리는 중인지. 목차·하단 탭(<code>app-shell</code>), 뭐 읽지? 탭·칩·[더 보기], 홈·일지·베스트 칩에 넣어요. 회차 선택은 <code>useTransition</code>, 검색 [찾기]는 지금 <code>useFormStatus</code>에 <code>data-pending</code>만 더해요. 흐림은 CSS 한 줄: 누른 칸을 담은 줄 뒤에 오는 것만(<code>main *:has([data-pending]) ~ *</code>).</td></tr>
+              <tr><td>움직임 줄이기</td><td>반짝임·막대·점 멈춤</td><td>지금 <code>.skel</code>처럼 <code>prefers-reduced-motion</code>이면 애니메이션 없음.</td></tr>
+              <tr><td>하지 않는 것</td><td>화면마다 다른 뼈대 · 맨 위 막대</td><td>뭐 읽지? 표지 격자 뼈대는 써 보고 필요하면. 맨 위 막대(B)는 A와 겹쳐서 빼요.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+</div>
+</body>
+</html>
