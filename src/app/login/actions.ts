@@ -2,13 +2,11 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { originFromHeaders } from "@/lib/origin";
 import { createClient } from "@/lib/supabase/server";
 
 async function origin() {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  const proto = h.get("x-forwarded-proto") ?? (host?.startsWith("localhost") || host?.startsWith("127.") ? "http" : "https");
-  return `${proto}://${host}`;
+  return originFromHeaders(await headers());
 }
 
 export async function signInWithGoogle() {
