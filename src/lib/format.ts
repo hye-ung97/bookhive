@@ -13,6 +13,11 @@ function utcDay(iso: string): number {
   return Date.UTC(y, m - 1, d);
 }
 
+/** 'YYYY-MM-DD'의 n일 뒤 (음수면 앞). '2026-12-01', -1 → '2026-11-30' */
+export function addDays(iso: string, n: number): string {
+  return new Date(utcDay(iso) + n * 86_400_000).toISOString().slice(0, 10);
+}
+
 /** 마감까지 남은 날 (오늘 마감이면 0, 지났으면 음수) */
 export function dday(iso: string, today: string = kstToday()): number {
   return Math.round((utcDay(iso) - utcDay(today)) / 86_400_000);

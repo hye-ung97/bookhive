@@ -143,6 +143,14 @@ describe("NEWS (실제 소식 목록)", () => {
     expect(newMarks(NEWS, "2026-12-08", member)).toContain("/best");
   });
 
+  it("12/9 베스트셀러 기간 소식: yes24가 켜져 있을 때만, 일간 베스트셀러로 바로 · 목차 NEW는 뭐 읽지?", () => {
+    const got = pickNews(NEWS, undefined, "2026-12-09", member);
+    expect(got?.latest.id).toBe("2026-12-09-best-span");
+    expect(got?.latest.items.map((it) => it.href)).toEqual(["/requests/discover?tab=best&span=day"]);
+    expect(pickNews(NEWS, "2026-12-08-club-best", "2026-12-09", { staff: false, enabled: { yes24: false } })).toBeNull();
+    expect(newMarks(NEWS, "2026-12-09", member)).toContain("/requests/discover");
+  });
+
   it("12/7 yes24 소식: 멤버 2개, 운영진·보기 전용 4개", () => {
     expect(pickNews(NEWS, undefined, "2026-12-07", member)?.latest.items).toHaveLength(2);
     expect(pickNews(NEWS, undefined, "2026-12-07", staff)?.latest.items).toHaveLength(4);

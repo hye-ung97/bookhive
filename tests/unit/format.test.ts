@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toUserMessage } from "@/lib/errors";
-import { dday, kstTime, kstToday, md, mdKo, roundLabel } from "@/lib/format";
+import { addDays, dday, kstTime, kstToday, md, mdKo, roundLabel } from "@/lib/format";
 
 describe("KST 날짜", () => {
   it("UTC 15시 이후는 한국 날짜로 다음 날", () => {
@@ -13,6 +13,13 @@ describe("KST 날짜", () => {
     expect(dday("2026-12-24", "2026-12-24")).toBe(0);
     expect(dday("2026-12-24", "2026-12-26")).toBe(-2);
     expect(dday("2027-01-01", "2026-12-31")).toBe(1);
+  });
+
+  it("n일 앞뒤: 달·해가 바뀌어도 (뭐 읽지? 일간·월간 기준인 어제)", () => {
+    expect(addDays("2026-12-09", -1)).toBe("2026-12-08");
+    expect(addDays("2026-12-01", -1)).toBe("2026-11-30");
+    expect(addDays("2027-01-01", -1)).toBe("2026-12-31");
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
   });
 
   it("요일 표시", () => {

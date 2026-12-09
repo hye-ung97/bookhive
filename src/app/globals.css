@@ -1136,11 +1136,20 @@ html:has(> body > .login), body:has(> .login) { height: 100%; }
 .dc-cats a { display: inline-flex; align-items: center; height: 34px; padding: 0 12px; margin: 0 0 -1px -1px; border: 1px solid var(--rule); color: var(--ink2); font: 600 13px/1 var(--font-sans); text-decoration: none; white-space: nowrap; }
 .dc-cats a:hover { background: var(--fill); color: var(--ink); }
 .dc-cats a[aria-current="true"] { position: relative; z-index: 1; border-color: var(--ink); background: var(--ink); color: var(--on); }
+/* 베스트셀러 기간 (종합 · 일간 · 월간): 탭 줄과 분야 칩 사이. 검색 결과 정렬과 같은 기본 .seg (Doan 캔버스 yes24-monthly-drafts) */
+.dc-span { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.dc-span .seg a { min-width: 56px; justify-content: center; }
+.dc-span .hint b { font-weight: 700; color: var(--ink); }
 /* 카드: 표지 · 제목 · 저자·출판사 · 판매가 · 아래쪽 상태 (5열, 좁으면 줄 목록) */
 .dc-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px 20px; margin: 0; padding: 0; list-style: none; }
 .dc { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .dc-cv { position: relative; display: block; margin-bottom: 4px; }
 .dc-rank { position: absolute; z-index: 1; top: 0; left: 0; display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; background: var(--ink); color: var(--on); font: 800 14px/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+/* yes24 목록: 순위 배지 옆 yes24 순위 변동 ▲5 · ▼3 (0이면 없음) */
+.dc-rk { position: absolute; z-index: 1; top: 0; left: 0; display: flex; }
+.dc-rk .dc-rank { position: static; }
+.dc-chg { display: grid; place-items: center; height: 28px; padding: 0 6px; border: 1px solid var(--ink); border-left: 0; background: var(--bg); color: var(--ink); font: 700 12px/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.dc-chg.dn { color: var(--ink2); }
 .dc-t { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font: 700 15px/21px var(--font-sans); overflow-wrap: anywhere; }
 .dc-a { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 12px/18px var(--font-sans); color: var(--ink2); }
 .dc-p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; font-variant-numeric: tabular-nums; }
@@ -1156,7 +1165,7 @@ html:has(> body > .login), body:has(> .login) { height: 100%; }
 .dc-w { margin-top: -2px; }
 .dc-done { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-height: 32px; }
 /* 남은 금액보다 비싼 책: 숨기지 않고 흐리게 (다른 요청을 줄이면 담을 수 있다) */
-.dc.is-dim .cv, .dc.is-dim .dc-rank { opacity: 0.45; }
+.dc.is-dim .cv, .dc.is-dim .dc-rank, .dc.is-dim .dc-chg { opacity: 0.45; }
 .dc.is-dim .dc-t, .dc.is-dim .dc-p b { color: var(--ink2); }
 .dc-more { display: flex; justify-content: center; }
 .dc-fail { display: grid; justify-items: center; gap: 6px; padding: 36px 16px; border-bottom: 1px solid var(--rule); text-align: center; font: 400 13px/20px var(--font-sans); color: var(--ink2); }
@@ -1257,9 +1266,10 @@ html:has(> body > .login), body:has(> .login) { height: 100%; }
   .dc-budget { grid-template-columns: minmax(0, 1fr) auto; padding: 14px 16px; }
   .dc-bud-g { grid-column: 1 / -1; grid-row: 2; }
   .dc-bud-k b { font-size: 22px; line-height: 28px; }
-  /* 우리 동아리 · 베스트 · 스테디 · 신간: 넷이 한 줄에 (짧은 이름) */
-  .dc-ctrl .seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+  /* 우리 동아리 · 베스트 · 스테디: 셋이 한 줄에 (짧은 이름). 베스트셀러 기간도 한 줄 세 칸, 설명은 그 아래 */
+  .dc-ctrl .seg, .dc-span .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
   .dc-ctrl .seg a { justify-content: center; padding: 0 6px; }
+  .dc-span { display: grid; gap: 8px; }
   /* 분야 칩은 한 줄로 옆으로 민다 */
   .dc-cats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .dc-cats a { flex: none; }
@@ -1268,6 +1278,7 @@ html:has(> body > .login), body:has(> .login) { height: 100%; }
   .dc-cv { grid-row: 1 / span 5; margin: 0; }
   .dc > :not(.dc-cv) { grid-column: 2; }
   .dc-rank { min-width: 22px; height: 22px; padding: 0 4px; font-size: 12px; }
+  .dc-chg { height: 22px; padding: 0 4px; font-size: 11px; }
   .dc-acts { margin-top: 6px; padding-top: 0; }
   .dc-more .btn { width: 100%; }
   /* 검색: [찾기]는 돋보기 버튼만 (글자는 화면 낭독기용), 정렬·[추천 목록으로]는 한 줄에 */

@@ -36,6 +36,21 @@ export const NEWS_MARK_DAYS = 14;
 /** 최근 묶음이 위 */
 export const NEWS: News[] = [
   {
+    id: "2026-12-09-best-span",
+    date: "2026-12-09",
+    needs: "yes24",
+    items: [
+      {
+        to: "all",
+        title: "뭐 읽지? 일간·월간 베스트셀러",
+        body: "베스트셀러에서 종합·일간·월간을 골라 순위를 볼 수 있어요. 순위가 오르내린 책에는 ▲▼가 붙어요. 주목할 신간 탭은 빠졌어요.",
+        href: "/requests/discover?tab=best&span=day",
+        cta: "일간 베스트셀러 보기",
+      },
+    ],
+    marks: ["/requests/discover"],
+  },
+  {
     id: "2026-12-08-club-best",
     date: "2026-12-08",
     items: [

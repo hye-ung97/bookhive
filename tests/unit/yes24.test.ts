@@ -15,8 +15,16 @@ describe("toYes24Book", () => {
       itemId: 197068949, title: "가호", author: "무라카미 하루키 저/홍은주 역", publisher: "문학동네", isbn: "9791141691370",
       listPrice: 18500, price: 16650, status: "판매중", adult: false,
       cover: "https://image.yes24.com/goods/197068949/L", link: "https://www.yes24.com/product/goods/197068949",
-      year: "2026", category: null,
+      year: "2026", category: null, change: null,
     });
+  });
+
+  it("목록 응답의 순위 변동(upDown)은 그대로: +면 오름, 0이면 그대로, 없으면 null", () => {
+    // 2026-12-09 일간 소설/시/희곡: 1위 「싯다르타」 +1, 2위 「가호」 −1
+    expect(toYes24Book({ ...raw, upDown: 1 }).change).toBe(1);
+    expect(toYes24Book({ ...raw, upDown: -1 }).change).toBe(-1);
+    expect(toYes24Book({ ...raw, upDown: 0 }).change).toBe(0);
+    expect(toYes24Book({ ...raw, upDown: null }).change).toBeNull();
   });
 
   it("상품 검색 응답의 분야(goodsSortNm)는 국내도서 바로 아래 이름만, 판매가는 소수점이 와도 숫자로", () => {

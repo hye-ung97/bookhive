@@ -13,8 +13,8 @@ const SEARCH_REVALIDATE = 600;
 /** 분야 목록 캐시 (초). 분야는 거의 바뀌지 않는다 */
 const CATEGORY_REVALIDATE = 86400;
 
-/** 결과가 없다는 뜻의 오류 코드 (상품 없음·ISBN 없음·목록 비어 있음·검색 결과 없음) */
-const EMPTY_CODES = new Set(["GOODS_001", "GOODS_002", "BEST_001", "NEW_001", "ATTN_001", "SEARCH_001"]);
+/** 결과가 없다는 뜻의 오류 코드 (상품 없음·ISBN 없음·베스트셀러 목록 비어 있음·검색 결과 없음) */
+const EMPTY_CODES = new Set(["GOODS_001", "GOODS_002", "BEST_001", "SEARCH_001"]);
 
 export class Yes24Error extends Error {
   constructor(public code: string, message?: string) {
@@ -46,12 +46,16 @@ async function call<T>(path: string, params: Record<string, string | number>, re
   throw new Yes24Error(body.errorCode ?? `HTTP_${res.status}`, body.message);
 }
 
-export type Yes24ListKind = "best" | "steady" | "new";
+/** 뭐 읽지? 추천 목록: 베스트셀러 종합(best) · 일간(day) · 월간(month), 스테디셀러(steady) */
+export type Yes24ListKind = "best" | "day" | "month" | "steady";
 
+// 일간·월간은 날짜(date)를 보내지 않는다: 일간은 어제, 월간은 어제가 속한 달 순위가 온다.
+// 월간 date는 달만 고른다 (2026-12-09 실제 응답: 11/1·11/15·11/30이 같은 목록)
 const LIST_PATH: Record<Yes24ListKind, string> = {
   best: "/category/bestseller",
+  day: "/category/bestsellerDaily",
+  month: "/category/bestsellerMonthly",
   steady: "/category/bestsellerSteady",
-  new: "/category/newproductAttention",
 };
 
 export const LIST_PAGE_SIZE = 20;

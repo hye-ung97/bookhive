@@ -20,6 +20,8 @@ export type Yes24RawItem = {
   publishDate?: string | null;
   /** "국내도서-소설/시/희곡", "국내도서-IT 모바일-컴퓨터수험서" (상품 검색 응답에 온다) */
   goodsSortNm?: string | null;
+  /** 순위 변동 (베스트셀러·스테디셀러 목록 응답에 온다). +면 오름 */
+  upDown?: number | null;
 };
 
 export type Yes24Book = {
@@ -42,6 +44,8 @@ export type Yes24Book = {
   year: string | null;
   /** 국내도서 바로 아래 분야 이름 ("소설/시/희곡"). 추천 분야(discover_categories.name)와 같은 이름이다 */
   category: string | null;
+  /** yes24가 준 순위 변동 그대로 (+면 오름, 0이면 그대로). 목록이 아닌 검색·상품 상세 응답엔 없어 null */
+  change: number | null;
 };
 
 export const yes24ProductUrl = (itemId: number | string) => `https://www.yes24.com/product/goods/${itemId}`;
@@ -62,6 +66,7 @@ export function toYes24Book(raw: Yes24RawItem): Yes24Book {
     link: raw.link || yes24ProductUrl(raw.itemId),
     year: /^\d{4}/.exec(raw.publishDate ?? "")?.[0] ?? null,
     category: raw.goodsSortNm?.split("-")[1]?.trim() || null,
+    change: raw.upDown == null ? null : Number(raw.upDown) || 0,
   };
 }
 
