@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { originFromHeaders } from "@/lib/origin";
 import { createClient } from "@/lib/supabase/server";
+import { toPublicUrl } from "@/lib/supabase/urls";
 
 async function origin() {
   return originFromHeaders(await headers());
@@ -18,7 +19,8 @@ export async function signInWithGoogle() {
     options: { redirectTo: `${await origin()}/auth/callback`, ...(hd ? { queryParams: { hd } } : {}) },
   });
   if (error || !data.url) redirect("/login?error=provider");
-  redirect(data.url);
+  // 서버 클라이언트가 내부 주소면 이동 주소도 내부 주소로 나온다 → 브라우저가 갈 수 있는 공개 주소로
+  redirect(toPublicUrl(data.url));
 }
 
 export type EmailLoginState = { ok: boolean; message: string } | null;

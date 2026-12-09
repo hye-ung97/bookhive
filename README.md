@@ -2,7 +2,7 @@
 
 독서 동아리 운영 사이트. 구글 시트로 하던 구매 요청·예산·일지·주문 관리를 옮긴다.
 
-- 스택: Next.js 16 (App Router) + Supabase (Auth·Postgres·RLS) + Vercel
+- 스택: Next.js 16 (App Router) + Supabase (Auth·Postgres·RLS), 회사 Coolify에 셀프호스팅 (앱 `bookhive-web`, Supabase `bookhive`). 앱 서버는 Supabase를 내부 주소(`SUPABASE_INTERNAL_URL`)로 부르고, 브라우저는 공개 주소(`NEXT_PUBLIC_SUPABASE_URL`)를 쓴다. 공개 주소는 Cloudflare를 거쳐 호출당 ~100ms, 내부 주소는 ~1ms
 - 핵심 규칙: 회차(읽는 달) 기준, 1인 회차당 30,000원 엄격 차단, yes24·교보문고 도서만
 - 회차 단계: 회차 만들기 → 요청 받는 중 → [요청 마감하기] → 읽는 중 → [회차 마감하기] → 마감
 

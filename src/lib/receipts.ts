@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
+import { toPublicUrl } from "./supabase/urls";
 
 export const RECEIPT_MAX_BYTES = 10 * 1024 * 1024;
 export const RECEIPT_MIME = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"];
@@ -27,7 +28,7 @@ export async function withThumbs(rows: ReceiptRow[]): Promise<ReceiptView[]> {
     const { data } = await createAdminClient()
       .storage.from("receipts")
       .createSignedUrls(images.map((r) => r.storage_path!), 3600);
-    data?.forEach((d) => d.path && d.signedUrl && urls.set(d.path, d.signedUrl));
+    data?.forEach((d) => d.path && d.signedUrl && urls.set(d.path, toPublicUrl(d.signedUrl)));
   }
   return rows.map(({ storage_path, ...r }) => ({ ...r, thumb_url: storage_path ? (urls.get(storage_path) ?? null) : null }));
 }
@@ -51,5 +52,5 @@ export async function removeReceiptFiles(paths: string[]) {
 
 export async function signedViewUrl(path: string): Promise<string | null> {
   const { data } = await createAdminClient().storage.from("receipts").createSignedUrl(path, 3600);
-  return data?.signedUrl ?? null;
+  return data?.signedUrl ? toPublicUrl(data.signedUrl) : null;
 }
