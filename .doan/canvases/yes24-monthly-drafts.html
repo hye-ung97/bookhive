@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="doan:canvas" content="yes24-monthly-drafts">
+<meta name="doan:width" content="1960">
+<title>뭐 읽지? 베스트셀러 기간 시안</title>
+<link rel="stylesheet" href="../../src/app/globals.css">
+<style>
+/* 앱 글꼴: layout.tsx의 next/font(Pretendard) 대신 같은 파일을 직접 */
+@font-face { font-family: "Pretendard Variable"; src: url("../../src/app/fonts/PretendardVariable.woff2") format("woff2-variations"); font-weight: 45 920; font-display: swap; }
+:root { --font-pretendard: "Pretendard Variable"; }
+
+/* Tailwind preflight 중 화면에 보이는 것만 (globals.css 첫 줄 @import "tailwindcss"는 캔버스에서 풀리지 않는다) */
+*, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
+button, input, select { font: inherit; color: inherit; background: transparent; }
+ol, ul { list-style: none; }
+h1, h2, h3, h4 { font-size: inherit; font-weight: inherit; }
+a { color: inherit; text-decoration: inherit; }
+table { border-collapse: collapse; }
+svg { display: block; vertical-align: middle; }
+
+/* globals.css의 화면 높이 단위(vh)는 보드 전체 높이로 풀리므로 픽셀로 덮는다 */
+.shell { min-height: 0; }
+.side-inner { position: static; height: auto; min-height: 100%; }
+
+/* ───────── 보드 ───────── */
+body { background: var(--fill2); }
+.board { width: 1960px; padding: 96px 80px; display: flex; flex-direction: column; gap: 112px; }
+/* 프레임 위쪽은 Doan이 프레임 제목을 그리는 자리라 비워 둔다. 설명 캡션은 프레임 아래에 둔다 */
+.frames { display: flex; flex-wrap: wrap; gap: 120px 64px; align-items: flex-start; }
+.fw { display: flex; flex-direction: column; gap: 16px; }
+.fw > .cap { order: 2; }
+.cap { max-width: 1280px; font: 700 14px/20px var(--font-sans); color: var(--ink); }
+.cap span { font-weight: 400; color: var(--ink2); }
+.nc.done { border-color: var(--ink2); color: var(--ink2); }
+.nc { display: inline-flex; align-items: center; height: 20px; margin-left: 6px; padding: 0 6px; border: 1px dashed var(--red); color: var(--red); font: 700 11px/1 var(--font-sans); vertical-align: 1px; white-space: nowrap; }
+.frame { position: relative; overflow: hidden; background: var(--bg); box-shadow: var(--shadow); }
+.desk { width: 1280px; }
+.desk .shell { min-height: 820px; }
+.mob { width: 390px; }
+.mob .shell { min-height: 844px; }
+.crop { padding: 32px 28px 36px; }
+.crop.w-desk { width: 1100px; }
+/* 지금 코드에 없는 것: 분홍 형광펜 */
+.is-new { background-color: var(--red-soft); box-shadow: 0 0 0 2px var(--red-soft); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.nw { background: var(--red-soft); box-shadow: 0 0 0 8px var(--red-soft); }
+
+/* 개요 */
+.brief { width: 1800px; padding: 56px 64px 60px; background: var(--bg); border: 2px solid var(--ink); }
+.brief h1 { font: 800 44px/52px var(--font-sans); letter-spacing: -0.03em; }
+.lead { margin-top: 14px; max-width: 112ch; font: 500 17px/28px var(--font-sans); color: var(--ink2); }
+.lead b { color: var(--ink); }
+.flow { margin-top: 32px; }
+.flow > li .st { display: inline-flex; margin-left: 8px; padding: 2px 6px; border: 1px solid currentColor; font: 700 11px/1 var(--font-sans); vertical-align: 2px; }
+.cmp { width: 100%; margin-top: 36px; }
+.cmp caption { padding-bottom: 10px; text-align: left; font: 800 15px/22px var(--font-sans); color: var(--ink); }
+.cmp caption span { font-weight: 400; color: var(--ink2); }
+.cmp th, .cmp td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.cmp thead th { padding-top: 0; border-bottom: 2px solid var(--ink); font: 800 15px/22px var(--font-sans); color: var(--ink); }
+.cmp tbody th { width: 200px; font: 700 13px/22px var(--font-sans); color: var(--ink); }
+.cmp td b { color: var(--ink); }
+.cmp.num td { font: 700 15px/22px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--ink); }
+.cmp.num td small { font: 400 12px/18px var(--font-sans); color: var(--ink2); }
+.cmp.num tr.dim td, .cmp.num tr.dim th { color: var(--past); }
+.cmp.num tr.pick th, .cmp.num tr.pick td { background: var(--fill); }
+.cmp.num tr.pick th { padding-left: 12px; }
+.brief-cols { margin-top: 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
+.brief-cols h3 { padding-bottom: 8px; border-bottom: 2px solid var(--ink); font: 800 15px/22px var(--font-sans); }
+.brief-cols li { padding: 10px 0; border-bottom: 1px solid var(--rule); font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.brief-cols li b { color: var(--ink); }
+.brief-cols .why li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; }
+.brief-cols .why li > i { font: 800 12px/22px var(--font-sans); font-style: normal; color: var(--ink); }
+.brief-cols .why li > i.warn { color: var(--red); }
+.brief-cols .ask li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 6px; }
+.brief-cols .ask li > i { font: 800 13px/22px var(--font-sans); font-style: normal; color: var(--red); }
+.brief-cols .ask li.pick { display: block; padding: 14px 16px; background: var(--ink); color: var(--on); border: 0; font-size: 15px; line-height: 24px; }
+.brief-cols .ask li.pick b { color: var(--on); }
+.brief-cols .ask li > span > em { display: block; margin-top: 4px; font-style: normal; color: var(--ink2); }
+.brief code, .spec code, .grp-top code { padding: 1px 4px; background: var(--fill); font: 500 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+.legend-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 28px; font: 500 13px/20px var(--font-sans); color: var(--ink2); }
+.legend-new > span { display: inline-flex; align-items: center; gap: 8px; }
+.legend-new i { display: inline-block; width: 28px; height: 16px; background: var(--red-soft); }
+
+/* 묶음 머리 */
+.grp { display: flex; flex-direction: column; gap: 88px; }
+.grp-top { display: grid; grid-template-columns: 88px 560px 1fr; gap: 32px; align-items: end; padding-bottom: 18px; border-bottom: 2px solid var(--ink); }
+.grp-top .no { font: 800 56px/56px var(--font-sans); letter-spacing: -0.04em; color: var(--past); }
+.grp-top h2 { font: 800 32px/40px var(--font-sans); letter-spacing: -0.02em; }
+.grp-top h2 em { font-style: normal; display: inline-flex; margin-left: 10px; padding: 3px 8px; background: var(--ink); color: var(--on); font: 800 13px/1 var(--font-sans); vertical-align: 8px; }
+.grp-top .route { margin-top: 6px; font: 500 14px/20px var(--font-sans); color: var(--ink2); }
+.grp-top .notes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.grp-top .notes b { color: var(--ink); }
+.grp-top .notes div > b:first-child { display: block; margin-bottom: 4px; }
+
+/* ───────── 새로 그린 것 (12/9 globals.css로 옮김) ───────── */
+
+/* 탭이 셋: 모바일 한 줄 세 칸 (globals.css는 지금 네 칸) */
+@container app (max-width: 767px) {
+  .dc-ctrl .seg.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* 기간 줄: 베스트셀러 탭일 때만 탭 줄과 분야 칩 사이. 검색 결과의 [정확도순 · 신간순]과 같은 기본 .seg */
+.dc-span { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.dc-span .seg a { min-width: 56px; justify-content: center; }
+.dc-span .hint b { font-weight: 700; color: var(--ink); }
+@container app (max-width: 767px) {
+  .dc-span { display: grid; gap: 8px; }
+  .dc-span .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+}
+.dc-span.is-new { padding: 6px 0; box-shadow: 0 0 0 8px var(--red-soft); }
+
+/* 순위 변동: 순위 배지 옆 (동아리 베스트의 ▲2 · ▼1과 같은 글자). 0(–)이면 안 붙인다 */
+.dc-rk { position: absolute; z-index: 1; top: 0; left: 0; display: flex; }
+.dc-rk .dc-rank { position: static; }
+.dc-chg { display: grid; place-items: center; height: 28px; padding: 0 6px; background: var(--bg); border: 1px solid var(--ink); border-left: 0; font: 700 12px/1 var(--font-sans); font-variant-numeric: tabular-nums; color: var(--ink); box-shadow: 0 0 0 2px var(--red-soft); }
+.dc-chg.dn { color: var(--ink2); }
+.dc.is-dim .dc-chg { opacity: 0.45; }
+
+/* 탭 줄·기간 줄 상태 */
+.tabrows { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 0 24px; }
+.tabrows > dt { padding: 18px 0; border-bottom: 1px solid var(--rule); font: 800 13px/20px var(--font-sans); color: var(--ink); }
+.tabrows > dt small { display: block; font: 500 12px/18px var(--font-sans); color: var(--ink2); }
+.tabrows > dt.off { color: var(--past); }
+.tabrows > dd { display: grid; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.tabrows .dc-ctrl { padding-bottom: 0; border-bottom: 0; }
+.tabrows .mob-w { display: grid; gap: 12px; width: 358px; }
+.tabrows .gone { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--past); }
+.tabrows .none { font: 500 12px/18px var(--font-sans); color: var(--past); }
+.tabrows .off-row { opacity: 0.55; }
+
+/* 기간마다 순위 비교 */
+.rk-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; margin-top: 20px; }
+.rk-col h4 { padding-bottom: 8px; border-bottom: 2px solid var(--ink); font: 800 15px/22px var(--font-sans); }
+.rk-col h4 small { display: block; font: 500 12px/18px var(--font-sans); color: var(--ink2); }
+.rk-col.off h4 { border-bottom-color: var(--past); color: var(--past); }
+.rk-col ol { display: grid; }
+.rk-col li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--rule); font: 600 13px/19px var(--font-sans); color: var(--ink); }
+.rk-col li > b { font: 800 13px/19px var(--font-sans); font-variant-numeric: tabular-nums; }
+.rk-col li > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rk-col li > em { font: 600 11px/19px var(--font-sans); font-style: normal; font-variant-numeric: tabular-nums; color: var(--ink2); white-space: nowrap; }
+.rk-col li.same > span, .rk-col li.same > b { color: var(--past); }
+.rk-col li.same > em { color: var(--past); }
+.rk-col li.out > em { padding: 0 4px; background: var(--red-soft); color: var(--ink); }
+.rk-col.off li { opacity: 0.7; }
+
+/* 기준·구현 표 */
+.spec { width: 1280px; padding: 36px 40px 40px; }
+.spec h3 { padding-bottom: 10px; border-bottom: 2px solid var(--ink); font: 800 20px/28px var(--font-sans); }
+.spec h3 + p { margin-top: 10px; font: 400 14px/22px var(--font-sans); color: var(--ink2); }
+.spec h3 + p b { color: var(--ink); }
+.spec .tbl { width: 100%; margin-top: 24px; }
+.spec .tbl td { vertical-align: top; padding-top: 14px; padding-bottom: 14px; font-size: 13px; line-height: 20px; }
+.spec .tbl td:first-child { width: 150px; font-weight: 800; color: var(--ink); }
+.spec .tbl td b { font-weight: 800; color: var(--ink); }
+.spec .tbl td small { display: block; margin-top: 2px; font: 500 12px/18px var(--font-sans); color: var(--ink2); }
+.spec .sub { margin-top: 36px; }
+.spec .chk li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--rule); font: 400 13px/20px var(--font-sans); color: var(--ink2); }
+.spec .chk li > i { font: 800 13px/20px var(--font-sans); font-style: normal; color: var(--ink); }
+.spec .chk li b { color: var(--ink); }
+pre.code { margin-top: 12px; padding: 16px 18px; background: var(--fill); border-left: 4px solid var(--ink); overflow: hidden; font: 500 12px/19px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); white-space: pre; }
+pre.code .c { color: var(--ink2); }
+pre.code .del { color: var(--past); text-decoration: line-through; }
+pre.code .add { background: var(--red-soft); }
+
+/* 표지 자리: 실제로는 yes24 표지 이미지(cover). 시안에서는 무채색 판형 몇 가지로 대신한다 */
+.cv { position: relative; display: flex; flex-direction: column; justify-content: space-between; aspect-ratio: 2 / 3; padding: 12px 11px; overflow: hidden; border: 1px solid var(--rule); background: var(--fill); color: var(--ink); }
+.cv b { font: 800 15px/19px var(--font-sans); letter-spacing: -0.02em; word-break: keep-all; }
+.cv small { font: 600 10px/12px var(--font-sans); }
+.cv.v1 { background: var(--ink); border-color: var(--ink); color: var(--on); }
+.cv.v2 { background: var(--fill2); border-color: var(--fill2); }
+.cv.v3 { background: repeating-linear-gradient(135deg, var(--fill2) 0 6px, var(--bg) 6px 12px); }
+.cv.v4 { background: var(--bg); border: 2px solid var(--ink); }
+.cv.v5 { background: var(--past); border-color: var(--past); }
+.cv.v6 { background: linear-gradient(var(--bg) 0 58%, var(--ink) 58%); border-color: var(--ink); }
+.cv.v6 small { color: var(--on); }
+.dc.is-dim .cv { opacity: 0.45; }
+/* 순위 배지가 판형 글자를 가리지 않게 (실제 표지 이미지에는 필요 없음) */
+.dc-cv .cv { padding-top: 36px; }
+
+/* 모바일 폭 */
+@container app (max-width: 767px) {
+  .cv { padding: 8px 7px; }
+  .dc-cv .cv { padding-top: 28px; }
+  .cv b { font-size: 10px; line-height: 13px; }
+  .cv small { display: none; }
+  .dc-cv { align-self: start; }
+  .dc-chg { padding: 0 4px; font-size: 11px; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- source: src/components/icon.tsx -->
+  <defs>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-chevL" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  </defs>
+</svg>
+
+<div class="board">
+
+  <!-- ═══════════ 개요 ═══════════ -->
+  <section class="brief" data-doan-frame="brief" data-doan-title="개요 · 베스트셀러 기간 고르기">
+    <h1>베스트셀러 안에서 종합 · 일간 · 월간 고르기</h1>
+    <p class="lead">주목할 신간을 빼고, 탭을 <b>우리 동아리 · 베스트셀러 · 스테디셀러</b> 셋으로 줄여요. 베스트셀러를 고르면 분야 칩 위에 <b>[종합] [일간] [월간]</b> 줄이 생겨서, 같은 분야를 기간만 바꿔 볼 수 있어요. 처음 열면 지금처럼 종합이에요. yes24 Open API에 같은 모양으로 받는 일별·월별 목록이 있어서 카드 · 분야 · 동아리 N명 · 요청 확인창은 그대로예요. DB는 바꾸지 않아요.</p>
+    <ol class="phase flow">
+      <li><b>종합 · 처음 여는 순위</b>지금 베스트셀러 탭 그대로예요 (<code>/category/bestseller</code>). yes24가 매기는 기본 순위예요.</li>
+      <li class="now"><b>일간 · 어제 하루 <span class="st">구현 · 12/9</span></b><code>/category/bestsellerDaily</code> (날짜를 안 보내면 어제). 어제 하루 판매 순위라 갑자기 뜬 책이 위로 올라와요.</li>
+      <li class="now"><b>월간 · 이번 달 <span class="st">구현 · 12/9</span></b><code>/category/bestsellerMonthly</code> (날짜를 안 보내면 어제가 속한 달, 1일엔 지난달). 이번 달 판매 순위예요.</li>
+    </ol>
+
+    <table class="cmp num">
+      <caption>12/9 실제 yes24 응답 · 종합 상위 20권 중 같은 책 수 <span>· 같은 책이 많아도 순서는 달라요: 일간은 종합과 평균 2칸쯤, 이번 달 월간은 0.3–1.4칸 차이</span></caption>
+      <thead>
+        <tr><th></th><th>국내도서 전체</th><th>소설/시/희곡</th><th>에세이</th><th>인문</th><th>경제 경영</th><th>자기계발</th></tr>
+      </thead>
+      <tbody>
+        <tr><th>일간 (어제 12/8)</th><td>17</td><td>18</td><td>15</td><td>18</td><td>14</td><td>17</td></tr>
+        <tr class="pick"><th>월간 · 이번 달 12월 (정함)</th><td>20</td><td>20</td><td>20</td><td>19</td><td>19</td><td>19</td></tr>
+        <tr class="dim"><th>월간 · 지난달 11월</th><td>12</td><td>16</td><td>15</td><td>14</td><td>13</td><td>14</td></tr>
+        <tr class="dim"><th>주목할 신간 (빠짐)</th><td>0</td><td>0</td><td>0</td><td>0</td><td><small>안 잼</small></td><td><small>안 잼</small></td></tr>
+      </tbody>
+    </table>
+
+    <div class="brief-cols">
+      <div class="why">
+        <h3>왜 좋은가 · 조심할 것</h3>
+        <ul>
+          <li><i>좋아요</i><span><b>같은 분야를 기간만 바꿔 봐요.</b> 어제 갑자기 뜬 책(일간), 이번 달 꾸준히 팔린 책(월간)처럼 순서가 달라서 눈에 들어오는 책도 달라요.</span></li>
+          <li><i>좋아요</i><span><b>겹치는 목록이라는 게 자연스럽게 보여요.</b> 탭을 따로 두면 “왜 다 똑같지?”가 되지만, 한 탭 안의 기간이면 같은 책이 순서만 바뀌는 게 당연해 보여요.</span></li>
+          <li><i>좋아요</i><span><b>탭이 셋으로 줄어요.</b> 모바일 탭 한 칸이 89px에서 119px로 넓어져요.</span></li>
+          <li><i class="warn">조심</i><span><b>베스트셀러일 때 줄이 하나 늘어요.</b> 탭 → 기간 → 분야 → 카드. 기간 줄은 분야 칩과 모양이 다른 작은 버튼(검색 결과의 정렬과 같은 모양)으로 갈라 보여요.</span></li>
+          <li><i class="warn">조심</i><span><b>신간이 빠지면 새 책을 둘러볼 목록이 없어요.</b> 새 책은 검색어를 넣고 [신간순]으로 봐야 해요.</span></li>
+        </ul>
+      </div>
+      <div class="ask">
+        <h3>정한 것 · 12/9 구현</h3>
+        <ul>
+          <li class="pick"><b>베스트셀러 안에서 종합 · 일간 · 월간을 골라요.</b> 주목할 신간은 뺐어요. 탭 다섯 개(B)는 세 목록이 많이 겹쳐 고르지 않았어요.</li>
+          <li><i>Q1</i><span><b>월간은 이번 달.</b><em>“12월 판매 순위예요”. 월초엔 종합과 거의 같지만, 이번 달 순위를 보여 주는 게 맞다고 정했어요. 지난달 비교는 아래 표에 남겨 둬요.</em></span></li>
+          <li><i>Q2</i><span><b>순위 변동 ▲▼을 보여 줘요.</b><em>yes24가 준 upDown 값 그대로 순위 배지 옆에(▲5 · ▼3), 0이면 붙이지 않아요. 종합·일간·월간·스테디셀러 모두.</em></span></li>
+          <li><i>Q3</i><span><b>고른 기간을 기억해요.</b><em>분야처럼 주소(span)에 남겨서, 스테디셀러에 다녀와도 · 검색했다 [추천 목록으로] 와도 · [더 보기]에서도 같은 기간이에요.</em></span></li>
+          <li><i>Q4</i><span><b>새 소식 안내를 띄워요.</b><em>“뭐 읽지? 일간·월간 베스트셀러” (yes24가 켜져 있을 때만, [일간 베스트셀러 보기]로 바로). 목차의 뭐 읽지?에 2주 동안 NEW.</em></span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="legend-new"><span><i></i>분홍 = 12/9 새로 생긴 자리 (코드로 옮김)</span><span>책 · 순위 · 가격 · 순위 변동은 12/9 실제 yes24 응답(소설/시/희곡)이에요. 표지는 자리만, 동아리 N명 · 내가 샀어요는 예시예요. 이서연 기준: 2027년 1월 회차에 15,120원을 요청해 14,880원이 남았어요.</span></p>
+  </section>
+
+  <!-- ═══════════ A 베스트셀러 · 일간 ═══════════ -->
+  <section class="grp" data-doan-id="g-a">
+    <div class="grp-top">
+      <span class="no">A</span>
+      <div><h2>베스트셀러 · 일간<em>구현 · 12/9</em></h2><p class="route">/requests/discover?tab=best&amp;span=day · 12/9(수)에 열면 어제(12/8) 하루 순위</p></div>
+      <div class="notes">
+        <div><b>바뀌는 것</b>탭이 셋 (신간 빠짐). 베스트셀러일 때만 분야 칩 위에 [종합 · 일간 · 월간]과 그 기간 설명 한 줄. 안내 줄은 “yes24 베스트셀러”로 줄여요(기간은 아래 줄에서). 순위 배지 옆에 ▲▼ (yes24 값 그대로, 0이면 없음).</div>
+        <div><b>그대로인 것</b>분야 칩 · 순위 배지 · 카드 · 동아리 N명 · 내가 샀어요 · 남은 금액 비교 · [더 보기 · 21–40위] · 요청 확인창 · “이 중 동아리가 고른 책 N권”.</div>
+      </div>
+    </div>
+    <div class="frames">
+
+      <!-- A 데스크톱 -->
+      <div class="fw">
+        <p class="cap">A · 데스크톱 1280 · 베스트셀러 · 일간 · 소설/시/희곡 <span>· 1위 「싯다르타」 ▲1, 5위 「프로젝트 헤일메리」 ▲5 (yes24 값 그대로 · 종합에선 10위 밖) · 0인 책은 배지만 · 남은 금액보다 비싼 책은 버튼만 잠김</span><span class="nc done">분홍 = 12/9 새로 생긴 자리</span></p>
+        <div class="frame desk app-frame" data-doan-frame="a-desktop" data-doan-title="A 베스트셀러 · 일간 · 데스크톱" data-doan-implements="src/app/(app)/requests/discover/page.tsx">
+          <div class="shell">
+            <aside class="side" aria-label="사이드바">
+              <div class="side-inner">
+                <a class="logo" href="#"><b>시끌북적</b><span>독서 동아리</span></a>
+                <nav class="navlist" aria-label="메뉴">
+                  <a class="nav" href="#">홈</a><a class="nav" href="#" aria-current="page">구매 요청</a><a class="nav" href="#">일지 쓰기</a><a class="nav" href="#">내 기록</a><a class="nav" href="#">벌점</a>
+                </nav>
+                <div class="who"><b>이서연</b>멤버</div>
+              </div>
+            </aside>
+            <div class="maincol">
+              <main>
+                <div class="page-head">
+                  <div>
+                    <a class="dc-back" href="#"><svg class="ic"><use href="#i-chevL"/></svg>책 요청</a>
+                    <h1 class="t-title">뭐 읽지?</h1>
+                    <p class="page-sub">동아리가 고른 책이나 yes24 추천 목록에서 고르거나 제목·작가로 찾아 바로 요청해요. 표지를 누르면 yes24 상품 페이지가 열려요. 금액은 yes24 판매가예요.</p>
+                  </div>
+                </div>
+
+                <div class="dc-budget">
+                  <div class="dc-bud-k"><span>2027년 1월 회차에 담을 수 있는 금액</span><b>14,880<small>원</small></b></div>
+                  <div class="dc-bud-g">
+                    <div class="gauge" role="meter" aria-valuenow="15120" aria-valuemax="30000"><span class="g-used" style="width:50.4%"></span></div>
+                    <div class="legend"><span><i class="sw-used"></i>요청 1권 <b>15,120</b></span><span>남음 <b>14,880</b></span><span>한도 30,000</span></div>
+                  </div>
+                  <div class="dc-bud-d">요청 마감 <b>12/12(토)</b><span class="dday">D-3</span></div>
+                </div>
+
+                <section class="block" aria-labelledby="ad-h">
+                  <form class="sx" role="search" onsubmit="return false">
+                    <div class="sx-box">
+                      <svg class="ic"><use href="#i-search"/></svg>
+                      <input class="input" type="search" placeholder="제목·작가·출판사·ISBN으로 찾기" aria-label="책 찾기">
+                    </div>
+                    <button class="btn btn-primary" type="submit">찾기</button>
+                  </form>
+                  <h2 class="sr-only" id="ad-h">추천 목록</h2>
+                  <div class="dc-ctrl">
+                    <div class="seg n3" role="group" aria-label="추천 목록" data-doan-id="a-tabs">
+                      <a href="#">우리 동아리</a><a href="#" aria-current="true">베스트셀러</a><a href="#">스테디셀러</a>
+                    </div>
+                    <span class="hint"><span class="is-new">yes24 베스트셀러</span> · 1시간마다 새로 받아요 · 이 중 동아리가 고른 책 6권</span>
+                  </div>
+                  <div class="dc-span is-new" data-doan-id="a-span">
+                    <div class="seg" role="group" aria-label="베스트셀러 기간">
+                      <a href="#">종합</a><a href="#" aria-current="true">일간</a><a href="#">월간</a>
+                    </div>
+                    <span class="hint"><b>어제 12/8(화) 하루</b> 판매 순위예요</span>
+                  </div>
+                  <nav class="dc-cats" aria-label="분야">
+                    <a href="#" aria-current="true">소설/시/희곡</a><a href="#">에세이</a><a href="#">인문</a><a href="#">사회 정치</a><a href="#">자연과학</a>
+                  </nav>
+
+                  <ol class="dc-grid" data-doan-id="a-grid">
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v2"><b>싯다르타</b><small>헤르만 헤세</small></span><span class="dc-rk"><span class="dc-rank">1</span><span class="dc-chg" data-doan-id="a-chg">▲1</span></span></a>
+                      <h3 class="dc-t">싯다르타</h3>
+                      <p class="dc-a">헤르만 헤세 · 민음사</p>
+                      <p class="dc-w"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 2명</span></p>
+                      <p class="dc-p"><b>7,200원</b><s>8,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#"><span class="cv v1"><b>가호</b><small>무라카미 하루키</small></span><span class="dc-rk"><span class="dc-rank">2</span><span class="dc-chg dn">▼1</span></span></a>
+                      <h3 class="dc-t">가호</h3>
+                      <p class="dc-a">무라카미 하루키 · 문학동네</p>
+                      <p class="dc-p"><b>16,650원</b><s>18,500</s></p>
+                      <div class="dc-acts"><p class="dc-over">남은 금액보다 1,770원 비싸요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v3"><b>모순</b><small>양귀자</small></span><span class="dc-rk"><span class="dc-rank">3</span></span></a>
+                      <h3 class="dc-t">모순</h3>
+                      <p class="dc-a">양귀자 · 쓰다</p>
+                      <p class="dc-w"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 3명</span></p>
+                      <p class="dc-p"><b>11,700원</b><s>13,000</s></p>
+                      <div class="dc-acts"><p class="dc-had">내가 샀어요 · 25년 11월</p><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v4"><b>데미안</b><small>헤르만 헤세</small></span><span class="dc-rk"><span class="dc-rank">4</span></span></a>
+                      <h3 class="dc-t">데미안</h3>
+                      <p class="dc-a">헤르만 헤세 · 민음사</p>
+                      <p class="dc-w"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 2명</span></p>
+                      <p class="dc-p"><b>7,200원</b><s>8,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#"><span class="cv v6"><b>프로젝트 헤일메리</b><small>앤디 위어</small></span><span class="dc-rk"><span class="dc-rank">5</span><span class="dc-chg">▲5</span></span></a>
+                      <h3 class="dc-t">프로젝트 헤일메리</h3>
+                      <p class="dc-a">앤디 위어 · 알에이치코리아(RHK)</p>
+                      <p class="dc-p"><b>19,800원</b><s>22,000</s></p>
+                      <div class="dc-acts"><p class="dc-over">남은 금액보다 4,920원 비싸요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#"><span class="cv v5"><b>한국사 이상현상 연구원</b><small>최인서</small></span><span class="dc-rk"><span class="dc-rank">6</span></span></a>
+                      <h3 class="dc-t">한국사 이상현상 연구원</h3>
+                      <p class="dc-a">최인서 · 다이브</p>
+                      <p class="dc-p"><b>19,800원</b><s>22,000</s></p>
+                      <div class="dc-acts"><p class="dc-over">남은 금액보다 4,920원 비싸요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#"><span class="cv v2"><b>너를 아끼며 살아라</b><small>나태주</small></span><span class="dc-rk"><span class="dc-rank">7</span><span class="dc-chg">▲1</span></span></a>
+                      <h3 class="dc-t">[예스리커버] 너를 아끼며 살아라 (15만 부 특별 한정판)</h3>
+                      <p class="dc-a">나태주 · 더블북</p>
+                      <p class="dc-p"><b>16,650원</b><s>18,500</s></p>
+                      <div class="dc-acts"><p class="dc-over">남은 금액보다 1,770원 비싸요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v1"><b>동물농장</b><small>조지 오웰</small></span><span class="dc-rk"><span class="dc-rank">8</span><span class="dc-chg dn">▼3</span></span></a>
+                      <h3 class="dc-t">동물농장</h3>
+                      <p class="dc-a">조지 오웰 · 민음사</p>
+                      <p class="dc-w"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 4명</span></p>
+                      <p class="dc-p"><b>7,200원</b><s>8,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v3"><b>브람스를 좋아하세요...</b><small>프랑수아즈 사강</small></span><span class="dc-rk"><span class="dc-rank">9</span><span class="dc-chg dn">▼2</span></span></a>
+                      <h3 class="dc-t">브람스를 좋아하세요...</h3>
+                      <p class="dc-a">프랑수아즈 사강 · 민음사</p>
+                      <p class="dc-p"><b>9,000원</b><s>10,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#"><span class="cv v4"><b>노르웨이의 숲</b><small>무라카미 하루키</small></span><span class="dc-rk"><span class="dc-rank">10</span><span class="dc-chg">▲3</span></span></a>
+                      <h3 class="dc-t">노르웨이의 숲</h3>
+                      <p class="dc-a">무라카미 하루키 · 민음사</p>
+                      <p class="dc-p"><b>15,300원</b><s>17,000</s></p>
+                      <div class="dc-acts"><p class="dc-over">남은 금액보다 420원 비싸요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+                    </li>
+                  </ol>
+                  <div class="dc-more"><a class="btn" href="#">더 보기 · 21–40위</a></div>
+                </section>
+              </main>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- A 모바일 -->
+      <div class="fw">
+        <p class="cap">A · 모바일 390 · 베스트 · 일간 <span>· 탭 세 칸 · 기간 줄도 한 줄 세 칸으로 넓게 · 설명은 그 아래</span><span class="nc done">분홍 = 12/9 새로 생긴 자리</span></p>
+        <div class="frame mob app-frame" data-doan-frame="a-mobile" data-doan-title="A 베스트셀러 · 일간 · 모바일" data-doan-implements="src/app/(app)/requests/discover/page.tsx">
+          <div class="shell">
+            <div class="maincol">
+              <header class="appbar"><a class="logo" href="#">시끌북적</a><div class="appbar-right"><span class="mono" aria-hidden="true">서</span></div></header>
+              <main>
+                <div class="page-head">
+                  <div>
+                    <a class="dc-back" href="#"><svg class="ic"><use href="#i-chevL"/></svg>책 요청</a>
+                    <h1 class="t-title">뭐 읽지?</h1>
+                  </div>
+                </div>
+                <div class="dc-budget">
+                  <div class="dc-bud-k"><span>2027년 1월 회차에 담을 수 있는 금액</span><b>14,880<small>원</small></b></div>
+                  <div class="dc-bud-d">마감 <b>12/12</b><span class="dday">D-3</span></div>
+                  <div class="dc-bud-g"><div class="gauge"><span class="g-used" style="width:50.4%"></span></div></div>
+                </div>
+                <section class="block" aria-labelledby="am-h">
+                  <form class="sx" role="search" onsubmit="return false">
+                    <div class="sx-box">
+                      <svg class="ic"><use href="#i-search"/></svg>
+                      <input class="input" type="search" placeholder="제목·작가·ISBN" aria-label="책 찾기">
+                    </div>
+                    <button class="btn btn-primary" type="submit" aria-label="찾기"><svg class="ic"><use href="#i-search"/></svg></button>
+                  </form>
+                  <h2 class="sr-only" id="am-h">추천 목록</h2>
+                  <div class="dc-ctrl">
+                    <div class="seg n3" role="group" aria-label="추천 목록" data-doan-id="am-tabs">
+                      <a href="#">동아리</a><a href="#" aria-current="true">베스트</a><a href="#">스테디</a>
+                    </div>
+                    <span class="hint"><span class="is-new">yes24 베스트셀러</span> · 1시간마다 새로 받아요 · 이 중 동아리가 고른 책 6권</span>
+                  </div>
+                  <div class="dc-span is-new" data-doan-id="am-span">
+                    <div class="seg" role="group" aria-label="베스트셀러 기간">
+                      <a href="#">종합</a><a href="#" aria-current="true">일간</a><a href="#">월간</a>
+                    </div>
+                    <span class="hint"><b>어제 12/8(화) 하루</b> 판매 순위예요</span>
+                  </div>
+                  <nav class="dc-cats" aria-label="분야">
+                    <a href="#" aria-current="true">소설/시/희곡</a><a href="#">에세이</a><a href="#">인문</a><a href="#">사회 정치</a>
+                  </nav>
+                  <ol class="dc-grid">
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v2"><b>싯다르타</b></span><span class="dc-rk"><span class="dc-rank">1</span><span class="dc-chg">▲1</span></span></a>
+                      <h3 class="dc-t">싯다르타</h3>
+                      <p class="dc-a">헤르만 헤세 · 민음사</p>
+                      <p class="dc-w"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 2명</span></p>
+                      <p class="dc-p"><b>7,200원</b><s>8,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc is-dim">
+                      <a class="dc-cv" href="#"><span class="cv v1"><b>가호</b></span><span class="dc-rk"><span class="dc-rank">2</span><span class="dc-chg dn">▼1</span></span></a>
+                      <h3 class="dc-t">가호</h3>
+                      <p class="dc-a">무라카미 하루키 · 문학동네</p>
+                      <p class="dc-p"><b>16,650원</b><s>18,500</s></p>
+                      <div class="dc-acts"><p class="dc-over">남은 금액보다 1,770원 비싸요</p><button class="btn btn-sm" type="button" disabled>이 책 요청하기</button></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v3"><b>모순</b></span><span class="dc-rk"><span class="dc-rank">3</span></span></a>
+                      <h3 class="dc-t">모순</h3>
+                      <p class="dc-a">양귀자 · 쓰다</p>
+                      <p class="dc-w"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 3명</span></p>
+                      <p class="dc-p"><b>11,700원</b><s>13,000</s></p>
+                      <div class="dc-acts"><p class="dc-had">내가 샀어요 · 25년 11월</p><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                    <li class="dc">
+                      <a class="dc-cv" href="#"><span class="cv v4"><b>데미안</b></span><span class="dc-rk"><span class="dc-rank">4</span></span></a>
+                      <h3 class="dc-t">데미안</h3>
+                      <p class="dc-a">헤르만 헤세 · 민음사</p>
+                      <p class="dc-w"><span class="bt-who"><svg class="ic"><use href="#i-users"/></svg>동아리 2명</span></p>
+                      <p class="dc-p"><b>7,200원</b><s>8,000</s></p>
+                      <div class="dc-acts"><a class="btn btn-sm btn-primary" href="#">이 책 요청하기</a></div>
+                    </li>
+                  </ol>
+                </section>
+              </main>
+            </div>
+            <nav class="tabs" aria-label="하단 메뉴"><a href="#">홈</a><a href="#" aria-current="page">구매 요청</a><a href="#">일지</a><a href="#">내 기록</a></nav>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════ 기간마다 · 상태 · 구현 ═══════════ -->
+  <section class="grp" data-doan-id="g-rules">
+    <div class="grp-top">
+      <span class="no">+</span>
+      <div><h2>기간마다 무엇이 바뀌나</h2><p class="route">실제 순위 비교 · 탭 줄과 기간 줄 상태 · yes24 호출 · 구현</p></div>
+      <div class="notes">
+        <div><b>기간 줄은 베스트셀러에만</b>우리 동아리(동아리 자체 기간 칩)와 스테디셀러에는 없어요. 검색 결과에서도 숨어요.</div>
+        <div><b>처음 열면 종합</b>지금 주소(<code>?tab=best</code>)는 종합으로 열려요. 예전 주소 <code>?tab=new</code>도 베스트셀러 · 종합으로 열려요.</div>
+      </div>
+    </div>
+    <div class="frames">
+
+      <!-- 기간마다 순위 비교 -->
+      <div class="fw">
+        <p class="cap">기간마다 순위 · 소설/시/희곡 상위 10 <span>· 12/9 실제 yes24 응답 · 오른쪽 글자 = 종합에서 몇 위 · 회색 = 종합과 같은 자리 · 분홍 = 종합 10위 밖</span></p>
+        <div class="frame spec" data-doan-frame="compare" data-doan-title="기간마다 순위 · 소설/시/희곡 12/9">
+          <h3>같은 분야, 기간만 바꾸면</h3>
+          <p><b>일간</b>은 위쪽 순서가 가장 많이 흔들려요(1·2위가 바뀌고 「프로젝트 헤일메리」가 5위로). <b>이번 달 월간</b>(정함)은 12/9엔 1–9위가 종합과 같고, 달이 차면서 갈릴 수 있어요. 고르지 않은 <b>지난달 월간</b>은 비교로 남겨 둬요.</p>
+          <div class="rk-cols">
+            <div class="rk-col">
+              <h4>종합<small>처음 여는 순위 · 지금 그대로</small></h4>
+              <ol>
+                <li class="same"><b>1</b><span>가호</span><em></em></li>
+                <li class="same"><b>2</b><span>싯다르타</span><em></em></li>
+                <li class="same"><b>3</b><span>모순</span><em></em></li>
+                <li class="same"><b>4</b><span>동물농장</span><em></em></li>
+                <li class="same"><b>5</b><span>데미안</span><em></em></li>
+                <li class="same"><b>6</b><span>한국사 이상현상 연구원</span><em></em></li>
+                <li class="same"><b>7</b><span>브람스를 좋아하세요...</span><em></em></li>
+                <li class="same"><b>8</b><span>너를 아끼며 살아라</span><em></em></li>
+                <li class="same"><b>9</b><span>일일 반출록</span><em></em></li>
+                <li class="same"><b>10</b><span>이방인</span><em></em></li>
+              </ol>
+            </div>
+            <div class="rk-col">
+              <h4>일간<small>어제(12/8) 하루</small></h4>
+              <ol>
+                <li><b>1</b><span>싯다르타</span><em>종합 2</em></li>
+                <li><b>2</b><span>가호</span><em>종합 1</em></li>
+                <li class="same"><b>3</b><span>모순</span><em>=</em></li>
+                <li><b>4</b><span>데미안</span><em>종합 5</em></li>
+                <li class="out"><b>5</b><span>프로젝트 헤일메리</span><em>10위 밖</em></li>
+                <li class="same"><b>6</b><span>한국사 이상현상 연구원</span><em>=</em></li>
+                <li><b>7</b><span>너를 아끼며 살아라</span><em>종합 8</em></li>
+                <li><b>8</b><span>동물농장</span><em>종합 4</em></li>
+                <li><b>9</b><span>브람스를 좋아하세요...</span><em>종합 7</em></li>
+                <li class="out"><b>10</b><span>노르웨이의 숲</span><em>10위 밖</em></li>
+              </ol>
+            </div>
+            <div class="rk-col off">
+              <h4>월간 · 지난달<small>11월 한 달 · 고르지 않음</small></h4>
+              <ol>
+                <li class="same"><b>1</b><span>가호</span><em>=</em></li>
+                <li class="same"><b>2</b><span>싯다르타</span><em>=</em></li>
+                <li class="same"><b>3</b><span>모순</span><em>=</em></li>
+                <li><b>4</b><span>한국사 이상현상 연구원</span><em>종합 6</em></li>
+                <li class="same"><b>5</b><span>데미안</span><em>=</em></li>
+                <li class="out"><b>6</b><span>빨강의 자서전</span><em>10위 밖</em></li>
+                <li class="same"><b>7</b><span>브람스를 좋아하세요...</span><em>=</em></li>
+                <li class="same"><b>8</b><span>너를 아끼며 살아라</span><em>=</em></li>
+                <li><b>9</b><span>이방인</span><em>종합 10</em></li>
+                <li><b>10</b><span>일일 반출록</span><em>종합 9</em></li>
+              </ol>
+            </div>
+            <div class="rk-col">
+              <h4>월간 · 이번 달 (정함)<small>12월</small></h4>
+              <ol>
+                <li class="same"><b>1</b><span>가호</span><em>=</em></li>
+                <li class="same"><b>2</b><span>싯다르타</span><em>=</em></li>
+                <li class="same"><b>3</b><span>모순</span><em>=</em></li>
+                <li class="same"><b>4</b><span>동물농장</span><em>=</em></li>
+                <li class="same"><b>5</b><span>데미안</span><em>=</em></li>
+                <li class="same"><b>6</b><span>한국사 이상현상 연구원</span><em>=</em></li>
+                <li class="same"><b>7</b><span>브람스를 좋아하세요...</span><em>=</em></li>
+                <li class="same"><b>8</b><span>너를 아끼며 살아라</span><em>=</em></li>
+                <li class="same"><b>9</b><span>일일 반출록</span><em>=</em></li>
+                <li class="out"><b>10</b><span>프로젝트 헤일메리</span><em>10위 밖</em></li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 탭 줄 · 기간 줄 상태 -->
+      <div class="fw">
+        <p class="cap">탭 줄 · 기간 줄 · 경우별 <span>· 지금 → 바뀐 뒤 · 모바일은 390 화면에서 양옆 16px을 뺀 358px · 맨 아래는 고르지 않은 B(탭 다섯 개)</span><span class="nc done">분홍 = 12/9 새로 생긴 자리</span></p>
+        <div class="frame crop w-desk" data-doan-frame="tabs" data-doan-title="탭 줄 · 기간 줄 · 경우별" data-doan-implements="src/app/(app)/requests/discover/page.tsx">
+          <dl class="tabrows">
+            <dt>지금<small>데스크톱 · 베스트셀러</small></dt>
+            <dd class="app-frame"><div class="dc-ctrl"><div class="seg" role="group" aria-label="지금"><a href="#">우리 동아리</a><a href="#" aria-current="true">베스트셀러</a><a href="#">스테디셀러</a><a href="#" class="gone">주목할 신간</a></div><span class="hint">yes24 종합 베스트셀러 · 1시간마다 새로 받아요 · 이 중 동아리가 고른 책 6권</span></div></dd>
+
+            <dt>베스트셀러 · 종합<small>처음 열면 (?tab=best)</small></dt>
+            <dd class="app-frame">
+              <div class="dc-ctrl"><div class="seg n3" role="group" aria-label="종합"><a href="#">우리 동아리</a><a href="#" aria-current="true">베스트셀러</a><a href="#">스테디셀러</a></div><span class="hint">yes24 베스트셀러 · 1시간마다 새로 받아요 · 이 중 동아리가 고른 책 6권</span></div>
+              <div class="dc-span is-new"><div class="seg" role="group" aria-label="기간"><a href="#" aria-current="true">종합</a><a href="#">일간</a><a href="#">월간</a></div><span class="hint"><b>yes24 종합</b> 순위예요</span></div>
+            </dd>
+
+            <dt>베스트셀러 · 일간<small>&amp;span=day</small></dt>
+            <dd class="app-frame">
+              <div class="dc-span is-new"><div class="seg" role="group" aria-label="기간"><a href="#">종합</a><a href="#" aria-current="true">일간</a><a href="#">월간</a></div><span class="hint"><b>어제 12/8(화) 하루</b> 판매 순위예요</span></div>
+            </dd>
+
+            <dt>베스트셀러 · 월간<small>&amp;span=month · 이번 달 (12/1엔 11월)</small></dt>
+            <dd class="app-frame">
+              <div class="dc-span is-new" data-doan-id="t-month"><div class="seg" role="group" aria-label="기간"><a href="#">종합</a><a href="#">일간</a><a href="#" aria-current="true">월간</a></div><span class="hint"><b>12월</b> 판매 순위예요</span></div>
+            </dd>
+
+            <dt>스테디셀러<small>기간 줄 없음</small></dt>
+            <dd class="app-frame">
+              <div class="dc-ctrl"><div class="seg n3" role="group" aria-label="스테디"><a href="#">우리 동아리</a><a href="#">베스트셀러</a><a href="#" aria-current="true">스테디셀러</a></div><span class="hint">yes24 스테디셀러 · 1시간마다 새로 받아요 · 이 중 동아리가 고른 책 9권</span></div>
+              <p class="none">바로 아래가 분야 칩이에요 (지금 그대로)</p>
+            </dd>
+
+            <dt>모바일 · 지금<small>358px</small></dt>
+            <dd><div class="app-frame mob-w"><div class="dc-ctrl"><div class="seg" role="group" aria-label="지금 모바일"><a href="#">동아리</a><a href="#" aria-current="true">베스트</a><a href="#">스테디</a><a href="#" class="gone">신간</a></div></div></div></dd>
+
+            <dt>모바일 · 월간<small>358px</small></dt>
+            <dd><div class="app-frame mob-w">
+              <div class="dc-ctrl"><div class="seg n3" role="group" aria-label="모바일"><a href="#">동아리</a><a href="#" aria-current="true">베스트</a><a href="#">스테디</a></div></div>
+              <div class="dc-span is-new"><div class="seg" role="group" aria-label="기간 모바일"><a href="#">종합</a><a href="#">일간</a><a href="#" aria-current="true">월간</a></div><span class="hint"><b>12월</b> 판매 순위예요</span></div>
+            </div></dd>
+
+            <dt class="off">B · 탭 다섯 개<small>고르지 않음 · 데스크톱</small></dt>
+            <dd class="off-row">
+              <div class="app-frame"><div class="dc-ctrl"><div class="seg" role="group" aria-label="B"><a href="#">우리 동아리</a><a href="#" aria-current="true">베스트셀러</a><a href="#">일간 베스트</a><a href="#">월간 베스트</a><a href="#">스테디셀러</a></div></div></div>
+              <p class="none">세 탭이 20권 중 12–20권이 같은 책이라 “왜 다 똑같지?”로 보일 수 있어서, 한 탭 안의 기간으로 모았어요.</p>
+            </dd>
+          </dl>
+        </div>
+      </div>
+
+      <!-- 기간별 yes24 호출 -->
+      <div class="fw">
+        <p class="cap">기간별 yes24 호출 · 안내 · 바뀌는 때 <span>· 기준 날짜는 한국 시간(KST) · 12/9 실제 응답으로 확인한 동작</span><span class="nc done">구현 · 12/9</span></p>
+        <div class="frame spec" data-doan-frame="periods" data-doan-title="기간별 yes24 호출 · 안내" data-doan-implements="src/lib/books/yes24.ts">
+          <h3>무엇을 부르고 뭐라고 적나</h3>
+          <p>세 목록 모두 같은 모양(items · totalCount)이라 카드 만드는 코드는 그대로예요. 캐시도 지금처럼 1시간이에요. ▲▼는 응답의 <code>upDown</code>을 그대로 써요.</p>
+          <table class="tbl cmp">
+            <thead><tr><th>기간</th><th>yes24 API · date</th><th>기간 줄 옆 설명 (코드 그대로)</th><th>메모</th></tr></thead>
+            <tbody>
+              <tr><td>종합 (처음)</td><td><code>/category/bestseller</code><small>date 없음 · 지금 그대로</small></td><td>yes24 종합 순위예요</td><td>▲▼는 대부분 0이라 거의 안 붙어요</td></tr>
+              <tr><td>일간</td><td><code>/category/bestsellerDaily</code><small>date 없음 = 어제 (12/9엔 12/8과 같은 목록인 걸 확인)</small></td><td><b>어제 12/8(화) 하루</b> 판매 순위예요</td><td>날짜는 KST 오늘의 하루 전</td></tr>
+              <tr><td>월간 (이번 달)</td><td><code>/category/bestsellerMonthly</code><small>date 없음 = 어제가 속한 달. 같은 달이면 어느 날짜든 같은 목록 (11/1 · 11/15 · 11/30 모두 같아요)</small></td><td><b>12월</b> 판매 순위예요</td><td>1일엔 어제가 지난달이라 “11월”, 1/1엔 “12월”<small>월초엔 종합과 거의 같아요</small></td></tr>
+            </tbody>
+          </table>
+          <div class="sub">
+            <h3>못 받을 때 · 비었을 때</h3>
+            <p><b>지금 화면 그대로예요.</b> yes24가 답하지 않으면 “지금 추천을 불러올 수 없어요”, 그 분야·기간에 순위가 없으면(<code>BEST_001</code>) “이 분야에 보여 줄 책이 없어요 · 다른 분야나 목록을 골라 보세요”. 12/9에 잰 분야 6곳 모두 종합 · 일간 · 이번 달 월간이 874–1,000권씩 나왔어요.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 구현 -->
+      <div class="fw">
+        <p class="cap">구현 방법 <span>· DB 변경 없음 · 단위 테스트(yes24 · format · whats-new) 추가</span><span class="nc done">구현 · 12/9</span></p>
+        <div class="frame spec" data-doan-frame="impl" data-doan-title="구현 방법" data-doan-implements="src/lib/books/yes24.ts">
+          <h3>바꾸는 곳</h3>
+          <table class="tbl cmp">
+            <thead><tr><th>파일</th><th>바꾸는 것</th><th>메모</th></tr></thead>
+            <tbody>
+              <tr><td><code>lib/books/yes24.ts</code></td><td><code>Yes24ListKind</code> = <b>best · day · month · steady</b> (신간 <code>new</code> 뺌). 일간·월간은 date를 보내지 않아요</td><td><code>EMPTY_CODES</code>에서 신간 전용 <code>NEW_001</code> · <code>ATTN_001</code>을 뺐어요</td></tr>
+              <tr><td><code>lib/books/yes24-book.ts</code></td><td><code>upDown</code> → <code>Yes24Book.change</code> (없으면 null)</td><td>검색·상품 상세 응답엔 없어 null</td></tr>
+              <tr><td><code>lib/format.ts</code></td><td><code>addDays(iso, n)</code></td><td>일간 설명의 “어제”, 월간 설명의 달</td></tr>
+              <tr><td><code>requests/discover/page.tsx</code></td><td><code>TABS</code> 셋 · <code>SPANS</code>(종합 · 일간 · 월간) · <code>ranked</code> 칸 삭제 · 주소 <code>span</code>(day · month, 종합은 생략) · 기간 줄과 <code>spanNote()</code> · 안내 줄 “yes24 베스트셀러” · 배지 옆 <code>.dc-chg</code></td><td><code>base</code>와 검색 칸 숨은 값에 span을 넣어 탭·분야·검색·[더 보기]를 오가도 지켜요. <code>?tab=new</code>는 베스트셀러 · 종합으로</td></tr>
+              <tr><td><code>app/globals.css</code></td><td>모바일 탭 <code>repeat(4)</code> → 3 · <code>.dc-span</code> · <code>.dc-rk</code> · <code>.dc-chg</code></td><td>기간 버튼은 기본 <code>.seg</code>를 그대로 써요</td></tr>
+              <tr><td><code>lib/whats-new.ts</code></td><td>소식 <code>2026-12-09-best-span</code> (yes24가 켜져 있을 때만)</td><td>12/7 소식의 “신간”은 그날 기록이라 그대로</td></tr>
+            </tbody>
+          </table>
+          <pre class="code"><span class="c">// src/lib/books/yes24.ts</span>
+export type Yes24ListKind = "best" | <span class="add">"day" | "month" |</span> "steady";
+const LIST_PATH: Record&lt;Yes24ListKind, string&gt; = {
+  best: "/category/bestseller",
+  <span class="add">day: "/category/bestsellerDaily",</span>
+  <span class="add">month: "/category/bestsellerMonthly",</span>
+  steady: "/category/bestsellerSteady",
+  <span class="del">new: "/category/newproductAttention",</span>
+};
+
+<span class="c">// src/app/(app)/requests/discover/page.tsx</span>
+<span class="add">const SPANS = [{ key: "total", label: "종합", list: "best" }, { key: "day", label: "일간", list: "day" }, { key: "month", label: "월간", list: "month" }];</span>
+<span class="add">const listKind = tab.kind === "steady" ? "steady" : span.list;</span>
+<span class="c">// spanNote: 일간 “어제 12/8(화) 하루 판매 순위예요” · 월간 “12월 판매 순위예요” (어제가 속한 달)</span></pre>
+          <div class="sub">
+            <h3>12/9 실제 응답으로 확인한 것</h3>
+            <ul class="chk">
+              <li><i>✓</i><span><b>분야별(001001xxx)로도 일간·월간이 나와요.</b> 국내도서 전체 · 소설 · 에세이 · 인문 · 경제 경영 · 자기계발 모두.</span></li>
+              <li><i>✓</i><span><b>월간 date는 달만 골라요.</b> 11/1 · 11/15 · 11/30이 같은 목록, 12월 날짜는 모두 date 없음과 같은 목록.</span></li>
+              <li><i>✓</i><span><b>일간 date 없음 = 어제.</b> 12/9에 date 없이 받은 목록이 12/8과 같아요.</span></li>
+              <li><i>✓</i><span><b>upDown은 오를 때 +, 내릴 때 −.</b> 일간 1위 「싯다르타」가 +1이라 내려왔을 수가 없어요 (2위 「가호」는 −1).</span></li>
+              <li><i>–</i><span><b>▲▼가 무엇과 비교한 값인지는 문서에 없어요.</b> 그래서 화면엔 “전날 대비” 같은 설명 없이 yes24 값만 보여 줘요.</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+</div>
+</body>
+</html>
