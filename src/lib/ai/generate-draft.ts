@@ -1,12 +1,14 @@
 import "server-only";
 import { trimToLimit } from "../text";
 
-// 무료로 운영하는 독후감 초안: Gemini 무료 등급 → Groq 무료 → 둘 다 안 되면 프롬프트를 돌려줘 사용자가 직접 복사해 쓰게 한다.
+// 무료로 운영하는 독후감 초안: Gemini 무료 등급(모델 여러 개를 차례로) → Groq 무료 → 모두 안 되면 프롬프트를 돌려줘
+// 사용자가 직접 복사해 쓰게 한다. 무료 등급은 몰리는 시간에 503(과부하)을 자주 주고 한도도 모델마다 따로라,
+// 한 모델이 막히면 잠깐 뒤 한 번 더, 그래도 안 되면 다음 모델로 넘어간다.
 // 키는 서버 환경변수에만 둔다. 입력(책 정보·메모)이 무료 등급 학습에 쓰일 수 있어 화면에서 개인정보 입력을 막도록 안내한다.
 
 export type DraftInput = { title: string; authors?: string[]; publisher?: string | null; contents?: string | null; memo?: string | null };
 export type DraftResult =
-  | { ok: true; text: string; provider: string }
+  | { ok: true; text: string; provider: string; errors: string[] }
   | { ok: false; reason: "NO_PROVIDER" | "ALL_FAILED"; prompt: string; errors: string[] };
 
 export const SYSTEM_PROMPT = `너는 독서 동아리 회원의 독후감 초안을 쓰는 도우미다.
@@ -27,36 +29,66 @@ export function buildUserPrompt(input: DraftInput): string {
 /** 다른 AI 도구에 붙여 넣을 수 있는 전체 프롬프트 */
 export const fullPrompt = (input: DraftInput) => `${SYSTEM_PROMPT}\n\n${buildUserPrompt(input)}`;
 
-type Provider = { name: string; enabled: () => boolean; complete: (system: string, user: string) => Promise<string> };
+type Provider = { name: string; enabled: () => boolean; complete: (system: string, user: string, timeoutMs?: number) => Promise<string> };
+
+/** retryable: 잠깐 뒤 같은 공급자로 한 번 더 해 볼 만한 오류 (과부하·일시 장애). 한도 초과(429)는 다음 모델로 바로 넘어간다 */
+export class ProviderError extends Error {
+  constructor(
+    message: string,
+    readonly retryable: boolean,
+  ) {
+    super(message);
+  }
+}
 
 const TIMEOUT = 15_000;
+const RETRYABLE_STATUS = new Set([500, 502, 503, 504]);
 
-const gemini: Provider = {
-  name: "gemini",
-  enabled: () => Boolean(process.env.GEMINI_API_KEY),
-  async complete(system, user) {
-    const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: "user", parts: [{ text: user }] }],
-        // 생각(thinking) 토큰도 출력 한도를 쓰는 모델이 있어 넉넉히 둔다. 길이는 프롬프트와 trimToLimit으로 맞춘다
-        generationConfig: { maxOutputTokens: 4096 },
-      }),
-      signal: AbortSignal.timeout(TIMEOUT),
-    });
-    if (!res.ok) throw new Error(`gemini ${res.status}`);
-    const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
-    return (data.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought && p.text).map((p) => p.text).join("");
-  },
-};
+// 무료 한도가 넉넉한 Flash-Lite부터 (2026-12 기준 분당 15회·하루 500회, Flash는 분당 5회·하루 20회).
+// Google이 모델을 은퇴시키면 코드 대신 GEMINI_MODELS 환경변수로 바꾼다
+export const DEFAULT_GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash"];
+
+/** 시도할 Gemini 모델 순서. GEMINI_MODELS(쉼표 구분)가 우선, 예전 GEMINI_MODEL은 기본 목록 맨 앞에 붙인다 */
+export function geminiModels(): string[] {
+  const list = (process.env.GEMINI_MODELS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (list.length) return [...new Set(list)];
+  const one = process.env.GEMINI_MODEL?.trim();
+  return [...new Set([...(one ? [one] : []), ...DEFAULT_GEMINI_MODELS])];
+}
+
+export function geminiProvider(model: string): Provider {
+  const name = `gemini:${model}`;
+  return {
+    name,
+    enabled: () => Boolean(process.env.GEMINI_API_KEY),
+    async complete(system, user, timeoutMs = TIMEOUT) {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: "user", parts: [{ text: user }] }],
+          // 생각(thinking) 토큰도 출력 한도를 쓰는 모델이 있어 넉넉히 둔다. 길이는 프롬프트와 trimToLimit으로 맞춘다
+          generationConfig: { maxOutputTokens: 4096 },
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!res.ok) throw new ProviderError(`${name} ${res.status}`, RETRYABLE_STATUS.has(res.status));
+      const data = (await res.json()) as {
+        candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+      };
+      const candidate = data.candidates?.[0];
+      // 한도에 걸려 중간에 끊긴 글(MAX_TOKENS)이나 안전 필터로 멈춘 글은 쓰지 않고 다음 모델로
+      if (candidate?.finishReason && candidate.finishReason !== "STOP") throw new ProviderError(`${name} finish ${candidate.finishReason}`, false);
+      return (candidate?.content?.parts ?? []).filter((p) => !p.thought && p.text).map((p) => p.text).join("");
+    },
+  };
+}
 
 const groq: Provider = {
   name: "groq",
   enabled: () => Boolean(process.env.GROQ_API_KEY),
-  async complete(system, user) {
+  async complete(system, user, timeoutMs = TIMEOUT) {
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
@@ -70,9 +102,9 @@ const groq: Provider = {
         reasoning_effort: "low",
         include_reasoning: false,
       }),
-      signal: AbortSignal.timeout(TIMEOUT),
+      signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!res.ok) throw new Error(`groq ${res.status}`);
+    if (!res.ok) throw new ProviderError(`groq ${res.status}`, RETRYABLE_STATUS.has(res.status));
     const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
     return data.choices?.[0]?.message?.content ?? "";
   },
@@ -99,25 +131,50 @@ export function cleanDraft(raw: string): string {
   return trimToLimit(text);
 }
 
-/** 쓸 수 있는 공급자가 하나라도 있는지 (없으면 하루 횟수를 깎지 않고 프롬프트만 준다) */
-export const hasDraftProvider = () => [fake, gemini, groq].some((p) => p.enabled());
+const defaultProviders = (): Provider[] => [fake, ...geminiModels().map(geminiProvider), groq];
 
-export async function generateDraft(input: DraftInput, providers: Provider[] = [fake, gemini, groq]): Promise<DraftResult> {
+/** 쓸 수 있는 공급자가 하나라도 있는지 (없으면 하루 횟수를 깎지 않고 프롬프트만 준다) */
+export const hasDraftProvider = () => defaultProviders().some((p) => p.enabled());
+
+type DraftOptions = {
+  /** 전체 대기 한도. 화면이 무한정 기다리지 않게 모든 시도를 합쳐 이 안에서 끝낸다 */
+  budgetMs?: number;
+  retryDelayMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+};
+
+const errorText = (e: unknown) => (e instanceof Error ? (e.name === "TimeoutError" ? "timeout" : e.message) : String(e));
+
+export async function generateDraft(input: DraftInput, providers: Provider[] = defaultProviders(), options: DraftOptions = {}): Promise<DraftResult> {
+  const { budgetMs = 40_000, retryDelayMs = 1_200, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = options;
   const active = providers.filter((p) => p.enabled());
   const prompt = fullPrompt(input);
   if (!active.length) return { ok: false, reason: "NO_PROVIDER", prompt, errors: [] };
   const errors: string[] = [];
   const user = buildUserPrompt(input);
+  const deadline = Date.now() + budgetMs;
   for (const provider of active) {
-    try {
-      const text = cleanDraft(await provider.complete(SYSTEM_PROMPT, user));
-      if (text.length >= 50) return { ok: true, text, provider: provider.name };
-      errors.push(`${provider.name}: empty`);
-    } catch (e) {
-      errors.push(`${provider.name}: ${e instanceof Error ? e.message : String(e)}`);
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const remaining = deadline - Date.now();
+      if (remaining < 2_000) return { ok: false, reason: "ALL_FAILED", prompt, errors: [...errors, "budget"] };
+      try {
+        const text = cleanDraft(await provider.complete(SYSTEM_PROMPT, user, Math.min(TIMEOUT, remaining)));
+        if (text.length >= 50) return { ok: true, text, provider: provider.name, errors };
+        errors.push(`${provider.name}: empty`);
+        break;
+      } catch (e) {
+        const message = errorText(e);
+        errors.push(message.startsWith(provider.name) ? message : `${provider.name}: ${message}`);
+        // 과부하는 보통 잠깐이라 한 번만 다시. 그 밖의 오류(한도 초과·시간 초과 등)는 바로 다음 공급자로
+        if (attempt === 1 && e instanceof ProviderError && e.retryable && deadline - Date.now() > retryDelayMs + 3_000) {
+          await sleep(retryDelayMs);
+          continue;
+        }
+        break;
+      }
     }
   }
   return { ok: false, reason: "ALL_FAILED", prompt, errors };
 }
 
-export const __providers = { gemini, groq, fake };
+export const __providers = { groq, fake };

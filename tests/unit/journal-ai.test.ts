@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { __providers, cleanDraft, generateDraft } from "@/lib/ai/generate-draft";
+import {
+  __providers,
+  cleanDraft,
+  DEFAULT_GEMINI_MODELS,
+  geminiModels,
+  geminiProvider,
+  generateDraft,
+  ProviderError,
+} from "@/lib/ai/generate-draft";
 import { buildReminderMessage, isWeekend, reminderStage } from "@/lib/reminders";
 import { countChars, trimToLimit } from "@/lib/text";
 
@@ -49,6 +57,68 @@ describe("AI 초안 공급자 순서", () => {
     const result = await generateDraft(input, [provider("a", async () => longText, false)]);
     expect(result).toMatchObject({ ok: false, reason: "NO_PROVIDER" });
   });
+
+  const noWait = { sleep: async () => {} };
+
+  it("과부하(503)는 잠깐 뒤 같은 공급자로 한 번 더 — 실패한 시도도 결과에 남김", async () => {
+    let calls = 0;
+    const flaky = provider("a", async () => {
+      calls++;
+      if (calls === 1) throw new ProviderError("a 503", true);
+      return longText;
+    });
+    const result = await generateDraft(input, [flaky], noWait);
+    expect(calls).toBe(2);
+    expect(result).toMatchObject({ ok: true, provider: "a", errors: ["a 503"] });
+  });
+
+  it("과부하가 두 번이면 다음 공급자로 (같은 공급자는 한 번만 다시)", async () => {
+    let aCalls = 0;
+    const a = provider("a", async () => {
+      aCalls++;
+      throw new ProviderError("a 503", true);
+    });
+    const result = await generateDraft(input, [a, provider("b", async () => longText)], noWait);
+    expect(aCalls).toBe(2);
+    expect(result).toMatchObject({ ok: true, provider: "b" });
+  });
+
+  it("한도 초과(429)는 다시 하지 않고 바로 다음 모델로", async () => {
+    let aCalls = 0;
+    const a = provider("a", async () => {
+      aCalls++;
+      throw new ProviderError("a 429", false);
+    });
+    const result = await generateDraft(input, [a, provider("b", async () => longText)], noWait);
+    expect(aCalls).toBe(1);
+    expect(result).toMatchObject({ ok: true, provider: "b", errors: ["a 429"] });
+  });
+
+  it("전체 대기 한도를 넘기면 더 시도하지 않고 프롬프트를 돌려줌", async () => {
+    const result = await generateDraft(input, [provider("a", async () => longText)], { budgetMs: 1_000 });
+    expect(result).toMatchObject({ ok: false, reason: "ALL_FAILED", errors: ["budget"] });
+  });
+});
+
+describe("Gemini 모델 순서", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("기본은 무료 한도가 넉넉한 Flash-Lite부터", () => {
+    vi.stubEnv("GEMINI_MODELS", "");
+    vi.stubEnv("GEMINI_MODEL", "");
+    expect(geminiModels()).toEqual(DEFAULT_GEMINI_MODELS);
+  });
+
+  it("GEMINI_MODELS(쉼표 구분)가 있으면 그 순서 그대로, 중복·공백은 정리", () => {
+    vi.stubEnv("GEMINI_MODELS", " m-1, m-2 ,m-1,, ");
+    expect(geminiModels()).toEqual(["m-1", "m-2"]);
+  });
+
+  it("예전 GEMINI_MODEL은 기본 목록 맨 앞에 붙임", () => {
+    vi.stubEnv("GEMINI_MODELS", "");
+    vi.stubEnv("GEMINI_MODEL", "gemini-2.5-flash");
+    expect(geminiModels()).toEqual(["gemini-2.5-flash", ...DEFAULT_GEMINI_MODELS.filter((m) => m !== "gemini-2.5-flash")]);
+  });
 });
 
 describe("공급자 요청 형식", () => {
@@ -59,11 +129,10 @@ describe("공급자 요청 형식", () => {
 
   it("Gemini: generateContent, 키는 헤더로, 생각(thought) 부분은 빼고 본문만", async () => {
     vi.stubEnv("GEMINI_API_KEY", "g-key");
-    vi.stubEnv("GEMINI_MODEL", "gemini-test");
     const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () =>
-      new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "생각 중…", thought: true }, { text: "본문입니다." }] } }] })));
+      new Response(JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: "생각 중…", thought: true }, { text: "본문입니다." }] } }] })));
     vi.stubGlobal("fetch", fetchMock);
-    await expect(__providers.gemini.complete("SYS", "USER")).resolves.toBe("본문입니다.");
+    await expect(geminiProvider("gemini-test").complete("SYS", "USER")).resolves.toBe("본문입니다.");
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent");
     expect((init?.headers as Record<string, string>)["x-goog-api-key"]).toBe("g-key");
@@ -86,10 +155,19 @@ describe("공급자 요청 형식", () => {
     expect(body.messages.map((m: { role: string }) => m.role)).toEqual(["system", "user"]);
   });
 
-  it("HTTP 오류는 예외 (다음 공급자로 넘어가도록)", async () => {
+  it("HTTP 오류는 예외 — 503은 다시 해 볼 오류, 429는 아님", async () => {
     vi.stubEnv("GEMINI_API_KEY", "g-key");
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 429 })));
-    await expect(__providers.gemini.complete("S", "U")).rejects.toThrow("gemini 429");
+    await expect(geminiProvider("m").complete("S", "U")).rejects.toMatchObject({ message: "gemini:m 429", retryable: false });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+    await expect(geminiProvider("m").complete("S", "U")).rejects.toMatchObject({ message: "gemini:m 503", retryable: true });
+  });
+
+  it("Gemini: 출력 한도에 걸려 끊긴 글(MAX_TOKENS)은 쓰지 않음", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "g-key");
+    vi.stubGlobal("fetch", vi.fn(async () =>
+      new Response(JSON.stringify({ candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ text: "이 책을 읽으며 생각한 것은" }] } }] }))));
+    await expect(geminiProvider("m").complete("S", "U")).rejects.toMatchObject({ message: "gemini:m finish MAX_TOKENS" });
   });
 });
 

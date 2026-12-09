@@ -62,7 +62,7 @@ npm run dev                 # http://localhost:3000
 - 총무 알림: 멤버가 책을 요청하거나 일지를 처음 쓰면 봇이 총무(운영진 중 직함에 "총무"가 들어간 사람)에게 DM을 보낸다(시트 시절 Slack 워크플로 알림 대신). 요청·일지마다 한 번, 응답을 보낸 뒤(`after`) 보내서 멤버는 기다리지 않는다. 일지를 고쳐 써도 다시 보내지 않는다
 - 멤버 Slack 연결: 관리자 > 멤버의 Slack 칸은 상태(연결·미연결·확인 전)만 보이고, 누르면 연결 창에서 Slack 이름·ID를 보고 바꾼다. 미연결이면 Slack 멤버 ID(U…, 프로필 → ⋮ → 멤버 ID 복사)를 넣는다. 프로필 링크를 붙여 넣어도 된다. 저장할 때 `users.info`로 사람 계정인지 확인하고 Slack 이름(`members.slack_name`)을 같이 남겨 표에 보여 준다. 같은 ID는 두 멤버에 못 넣는다(unique). [이메일로 찾기]는 Google 이메일로 `users.lookupByEmail`. 연결 끊기는 없다: 비어 있으면 알림을 보낼 때 이메일로 찾아 자동 연결하기 때문. 봇이 설정 전이면 형식만 보고 "확인 전"(`slack_checked = false`)으로 저장하고, 봇 설정 뒤 첫 알림 때 확인해 이름을 채운다(없는 계정이면 멘션하지 않음). 이 기능 전에 이메일로 자동 연결된 ID는 확인된 것으로 두고, 이름은 연결 창을 열 때 Slack에서 받아 저장한다
 
-AI 키: `GEMINI_API_KEY`(https://aistudio.google.com/apikey), `GROQ_API_KEY`(https://console.groq.com/keys). 무료 등급은 입력이 학습에 쓰일 수 있어 메모에 개인정보를 넣지 않도록 화면에 안내한다. 로컬 E2E에서는 `AI_FAKE=true`로 가짜 초안을 쓴다(운영에서는 무시).
+AI 키: `GEMINI_API_KEY`(https://aistudio.google.com/apikey), `GROQ_API_KEY`(https://console.groq.com/keys). Gemini 무료 등급은 몰리는 시간에 503(과부하)을 자주 주고 한도가 모델마다 따로라, `GEMINI_MODELS`(쉼표 구분, 기본 `gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash`) 순서로 시도한다. 503·5xx는 1.2초 뒤 같은 모델로 한 번 더, 429(한도)·시간 초과·끊긴 글(MAX_TOKENS)은 바로 다음 모델로 넘어가고, 모든 시도는 40초 안에서 끝낸다. 뒤 모델로 살린 경우도 서버 로그에 `[ai-draft] recovered`로 남는다. Google이 모델을 은퇴시키면 코드 대신 `GEMINI_MODELS`를 바꾼다. 무료 등급은 입력이 학습에 쓰일 수 있어 메모에 개인정보를 넣지 않도록 화면에 안내한다. 로컬 E2E에서는 `AI_FAKE=true`로 가짜 초안을 쓴다(운영에서는 무시).
 
 크론: `CRON_SECRET`을 Vercel 환경변수에 넣으면 Vercel이 `Authorization: Bearer <값>`으로 부른다. 로컬 확인은 `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/daily`.
 

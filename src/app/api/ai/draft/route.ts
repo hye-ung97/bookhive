@@ -42,7 +42,11 @@ export async function POST(request: NextRequest) {
   if (error) return NextResponse.json({ ok: false, reason: "QUOTA", prompt: fullPrompt(input), left: 0 } satisfies DraftResponse);
 
   const result = await generateDraft(input);
-  if (result.ok) return NextResponse.json({ ok: true, text: result.text, left: left as number } satisfies DraftResponse);
+  if (result.ok) {
+    // 앞 모델이 실패하고 뒤 모델로 살린 경우도 남겨 둔다 (어느 모델이 자주 막히는지 보려고)
+    if (result.errors.length) console.warn("[ai-draft] recovered", result.provider, result.errors);
+    return NextResponse.json({ ok: true, text: result.text, left: left as number } satisfies DraftResponse);
+  }
 
   // 모든 공급자가 실패하면 횟수를 돌려준다
   const { data: refunded } = await supabase.rpc("refund_ai_quota");
