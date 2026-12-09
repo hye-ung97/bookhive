@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CYCLE_STATUS_LABEL } from "@/components/badges";
 import { Icon } from "@/components/icon";
+import { PendingMark } from "@/components/pending-mark";
 import { RoundPicker } from "@/components/round-picker";
 import { requireAdminView } from "@/lib/auth";
 import { coffeePlans, cycleBudgets, findByKey, listCycles, openCycles, readingCycle, requestsForCycle } from "@/lib/data";
@@ -53,6 +54,7 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
       {FILTERS.map(([v, l]) => (
         <Link key={v} href={`/admin/rounds?round=${key}${v === "all" ? "" : `&filter=${v}`}`} aria-current={filter === v} scroll={false}>
           {l}
+          <PendingMark />
         </Link>
       ))}
     </div>

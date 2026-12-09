@@ -5,6 +5,7 @@ import { DdayChip } from "@/components/badges";
 import { BookCover } from "@/components/book-cover";
 import { byline as clubByline, Who } from "@/components/club-best";
 import { Icon } from "@/components/icon";
+import { PendingMark } from "@/components/pending-mark";
 import { ViewOnlyBar } from "@/components/view-only";
 import { requireMe } from "@/lib/auth";
 import { storeSearchUrl } from "@/lib/books/parse-store-url";
@@ -162,6 +163,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
             return (
               <Link key={c.id} href={href({ cycle: roundKey(c.month) })} aria-current={c.id === cycle?.id ? "true" : undefined} scroll={false}>
                 {roundLabel(c.month, today).replace(/ 회차$/, "")}{b ? ` · 남은 ${won(b.remaining)}` : ""}
+                <PendingMark />
               </Link>
             );
           })}
@@ -223,7 +225,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
               <div className="sr-tools">
                 <div className="seg" role="group" aria-label="정렬">
                   {SORTS.map((s) => (
-                    <Link key={s.sort} href={href({ sort: s === SORTS[0] ? undefined : s.sort })} aria-current={s === sort ? "true" : undefined} scroll={false}>{s.label}</Link>
+                    <Link key={s.sort} href={href({ sort: s === SORTS[0] ? undefined : s.sort })} aria-current={s === sort ? "true" : undefined} scroll={false}>{s.label}<PendingMark /></Link>
                   ))}
                 </div>
                 <Link className="link" href={clearHref} scroll={false}>추천 목록으로</Link>
@@ -237,6 +239,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
                   {TABS.map((t) => (
                     <Link key={t.kind} href={href({ tab: t.kind, more: undefined })} aria-current={t.kind === tab.kind ? "true" : undefined} scroll={false}>
                       <span className="only-desk">{t.label}</span><span className="only-mob">{t.short}</span>
+                      <PendingMark />
                     </Link>
                   ))}
                 </div>
@@ -255,6 +258,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
                   {club.periods.map((p) => (
                     <Link key={p.key} href={href({ period: p.key === "all" ? undefined : p.key, more: undefined })} aria-current={p.key === club.period.key ? "true" : undefined} scroll={false}>
                       {p.label}{p.key === "all" && club.first && <span className="only-desk">&nbsp;· {monthShort(club.first)}부터</span>}
+                      <PendingMark />
                     </Link>
                   ))}
                 </nav>
@@ -263,6 +267,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
                   {categories.map((c) => (
                     <Link key={c.category_id} href={href({ cat: c.category_id })} aria-current={c.category_id === cat.category_id ? "true" : undefined} scroll={false}>
                       {c.name}
+                      <PendingMark />
                     </Link>
                   ))}
                 </nav>
@@ -309,6 +314,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
             <div className="dc-more">
               <Link className="btn" href={href({ more: String(pages + 1) })} scroll={false}>
                 더 보기{term ? ` · ${pages * LIST_PAGE_SIZE + 1}–${(pages + 1) * LIST_PAGE_SIZE}번째` : tab.ranked ? ` · ${pages * LIST_PAGE_SIZE + 1}–${(pages + 1) * LIST_PAGE_SIZE}위` : ""}
+                <PendingMark />
               </Link>
             </div>
           )}
@@ -487,7 +493,7 @@ function ClubBooks({ club, ctx, cycle, query, more, titleHref }: {
       </DiscoverRequests>
       {more && club.more && (
         <div className="dc-more">
-          <Link className="btn" href={more} scroll={false}>더 보기 · {club.more.from === club.more.to ? `${club.more.from}위` : `${club.more.from}–${club.more.to}위`}</Link>
+          <Link className="btn" href={more} scroll={false}>더 보기 · {club.more.from === club.more.to ? `${club.more.from}위` : `${club.more.from}–${club.more.to}위`}<PendingMark /></Link>
         </div>
       )}
     </>

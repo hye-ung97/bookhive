@@ -4,6 +4,7 @@ import { Fragment, type CSSProperties } from "react";
 import { CYCLE_STATUS_LABEL, StatusBadge } from "@/components/badges";
 import { CopyButton } from "@/components/copy-button";
 import { Icon } from "@/components/icon";
+import { PendingMark } from "@/components/pending-mark";
 import { RoundPicker } from "@/components/round-picker";
 import { WhatsNew } from "@/components/whats-new";
 import { requireMe } from "@/lib/auth";
@@ -562,8 +563,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                   current={roundKey(tableRound.month)}
                 />
                 <div className="seg" role="group" aria-label="보기">
-                  <Link href={roundHref()} aria-current={!mineOnly} scroll={false}>전체</Link>
-                  <Link href={roundHref("mine")} aria-current={mineOnly} scroll={false}>내 요청</Link>
+                  <Link href={roundHref()} aria-current={!mineOnly} scroll={false}>전체<PendingMark /></Link>
+                  <Link href={roundHref("mine")} aria-current={mineOnly} scroll={false}>내 요청<PendingMark /></Link>
                 </div>
                 {(me.isAdmin || me.isViewer) && (
                   <CopyButton

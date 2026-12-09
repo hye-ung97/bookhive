@@ -3,6 +3,7 @@ import Link from "next/link";
 import { after } from "next/server";
 import { BookCover } from "@/components/book-cover";
 import { Icon } from "@/components/icon";
+import { PendingMark } from "@/components/pending-mark";
 import { requireMe } from "@/lib/auth";
 import { yes24Enabled } from "@/lib/books/yes24";
 import { yes24CoversWithin, type Yes24Cached } from "@/lib/books/yes24-cache";
@@ -130,18 +131,18 @@ export default async function BestPage({ searchParams }: { searchParams: Promise
         <h2 className="sr-only" id="bt-h">순위</h2>
         <div className="bt-ctrl">
           <div className="seg" role="group" aria-label="무엇의 순위">
-            <Link href={href({ view: "book", more: undefined })} aria-current={view === "book" ? "true" : undefined} scroll={false}>책</Link>
-            <Link href={href({ view: "author", more: undefined })} aria-current={view === "author" ? "true" : undefined} scroll={false}>작가</Link>
+            <Link href={href({ view: "book", more: undefined })} aria-current={view === "book" ? "true" : undefined} scroll={false}>책<PendingMark /></Link>
+            <Link href={href({ view: "author", more: undefined })} aria-current={view === "author" ? "true" : undefined} scroll={false}>작가<PendingMark /></Link>
           </div>
           <div className="seg only-desk" role="group" aria-label="기간">
             {list.map((p) => (
-              <Link key={p.key} href={href({ period: p.key, more: undefined })} aria-current={p.key === period.key ? "true" : undefined} scroll={false}>{p.label}</Link>
+              <Link key={p.key} href={href({ period: p.key, more: undefined })} aria-current={p.key === period.key ? "true" : undefined} scroll={false}>{p.label}<PendingMark /></Link>
             ))}
           </div>
         </div>
         <nav className="dc-cats only-mob" aria-label="기간">
           {list.map((p) => (
-            <Link key={p.key} href={href({ period: p.key, more: undefined })} aria-current={p.key === period.key ? "true" : undefined} scroll={false}>{p.label}</Link>
+            <Link key={p.key} href={href({ period: p.key, more: undefined })} aria-current={p.key === period.key ? "true" : undefined} scroll={false}>{p.label}<PendingMark /></Link>
           ))}
         </nav>
 
@@ -250,9 +251,9 @@ export default async function BestPage({ searchParams }: { searchParams: Promise
             {!more && rows.length > MOB_ROWS && (
               <div className="bt-more">
                 {rows.length > DESK_ROWS && (
-                  <Link className="btn only-desk" href={href({ more: "1" })} scroll={false}>더 보기 · {rankRange(rows.slice(DESK_ROWS))}</Link>
+                  <Link className="btn only-desk" href={href({ more: "1" })} scroll={false}>더 보기 · {rankRange(rows.slice(DESK_ROWS))}<PendingMark /></Link>
                 )}
-                <Link className="btn only-mob" href={href({ more: "1" })} scroll={false}>더 보기 · {rankRange(rows.slice(MOB_ROWS))}</Link>
+                <Link className="btn only-mob" href={href({ more: "1" })} scroll={false}>더 보기 · {rankRange(rows.slice(MOB_ROWS))}<PendingMark /></Link>
               </div>
             )}
           </>

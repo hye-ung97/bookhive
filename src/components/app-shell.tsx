@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { applyTheme, type Theme } from "@/lib/theme";
+import { PendingMark } from "./pending-mark";
 import { ReadingRoom } from "./reading-room";
 import { SiteFooter } from "./site-footer";
 import { ThemeMenu } from "./theme-menu";
@@ -59,6 +60,7 @@ export function AppShell({
     <Link key={item.href} className="nav" href={item.href} aria-current={navActive(item.href) ? "page" : undefined}>
       {item.label}
       {badge(item.href) && <small>{badge(item.href)}</small>}
+      <PendingMark kind="dot" />
     </Link>
   );
   // 보기 전용도 운영 화면을 운영진과 똑같이 본다 (버튼만 비활성화)
@@ -128,6 +130,7 @@ export function AppShell({
           {tabs.map((t) => (
             <Link key={t.href} href={t.href} aria-current={tabActive(t.href) ? "page" : undefined}>
               {t.short ?? t.label}
+              <PendingMark kind="dot" />
             </Link>
           ))}
         </nav>
@@ -145,6 +148,7 @@ export function AdminNav() {
       {ADMIN_NAV.map((item) => (
         <Link key={item.href} href={item.href} aria-current={isActive(pathname, item.href) ? "page" : undefined}>
           {item.short ?? item.label}
+          <PendingMark kind="dot" />
         </Link>
       ))}
     </nav>
